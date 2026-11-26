@@ -138,6 +138,21 @@ function payloadIssues(draft: Partial<SubscriptionDraft>): DraftIssue[] {
     return issues;
 }
 
+const SUBSCRIPTION_QUERY: Record<keyof EntityQuery, boolean> = {
+    types: true,
+    q: true,
+    geo: true,
+    limit: false,
+    offset: false,
+};
+
+export function subscriptionQueryIssue(query: EntityQuery): string | null {
+    const dropped = (Object.keys(query) as (keyof EntityQuery)[]).filter(
+        (key) => query[key] !== undefined && !SUBSCRIPTION_QUERY[key],
+    );
+    return dropped.length ? `A subscription can't use ${dropped.join(", ")}.` : null;
+}
+
 export function draftIssues(
     draft: Partial<SubscriptionDraft>,
     knownTypes?: EntityTypeInfo[],

@@ -16,6 +16,7 @@ import {
     setQueryDisabled,
     setSubscriptionStatusDisabled,
     SELECTORS_LOCKED,
+    subscriptionQueryIssue,
     updateIssues,
     updateSavedQueryDisabled,
     updateSubscriptionDisabled,
@@ -551,5 +552,31 @@ describe("setQueryDisabled", () => {
         expect(setQueryDisabled(known, { limit: 1.5 })).toBe("invalid-paging");
         expect(setQueryDisabled(known, { offset: Number.NaN })).toBe("invalid-paging");
         expect(setQueryDisabled(known, { limit: 0, offset: 20 })).toBeNull();
+    });
+});
+
+describe("subscriptionQueryIssue", () => {
+    it("accepts types, q and geo", () => {
+        expect(
+            subscriptionQueryIssue({
+                types: [fixtureTypes.Camera],
+                q: "speed>10",
+                geo: { lat: 46, lon: 14.5, radiusKm: 2 },
+            }),
+        ).toBeNull();
+    });
+
+    it("accepts an empty query", () => {
+        expect(subscriptionQueryIssue({})).toBeNull();
+    });
+
+    it("rejects limit and offset", () => {
+        expect(subscriptionQueryIssue({ types: [fixtureTypes.Camera], limit: 10, offset: 20 })).toBe(
+            "A subscription can't use limit, offset.",
+        );
+    });
+
+    it("ignores members set to undefined", () => {
+        expect(subscriptionQueryIssue({ q: "a==1", limit: undefined })).toBeNull();
     });
 });
