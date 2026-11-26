@@ -13,6 +13,9 @@ export type EntityTableContextValue = {
     setShowFilters?: (show: boolean) => void;
     typeColors?: Record<string, string>;
     pageSize: number;
+    page?: number;
+    total?: number;
+    setPage?: (page: number) => void;
     stale: boolean;
     error?: ReactNode;
 };

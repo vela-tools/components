@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { hashKey } from "@tanstack/react-query";
 import { EntityTableProvider, generateTypeColors, type EntityTableContextValue } from "@vela-tools/ui";
 import { useEntities } from "../hooks/useEntities";
 import { useNgsiCommands } from "../hooks/useNgsi";
@@ -40,8 +41,20 @@ export function EntityTableRoot({
         const base = query ?? active;
         return types ? { ...base, types } : base;
     }, [query, active, types]);
-    const result = useEntities(resolved);
+    const scopeKey = hashKey([resolved, pageSize]);
+    const [paging, setPaging] = useState({ scopeKey, page: 1 });
+    const requested = paging.scopeKey === scopeKey ? paging.page : 1;
+    const paged = useMemo(
+        () => ({ ...resolved, limit: pageSize, offset: (requested - 1) * pageSize }),
+        [resolved, pageSize, requested],
+    );
+    const result = useEntities(paged);
     const entities = result.data?.entities ?? NO_ENTITIES;
+    const total = result.data?.total;
+    const lastPage = total === undefined ? undefined : Math.max(1, Math.ceil(total / pageSize));
+    const page = lastPage === undefined ? requested : Math.min(requested, lastPage);
+    if (page !== paging.page || paging.scopeKey !== scopeKey) setPaging({ scopeKey, page });
+    const setPage = useCallback((next: number) => setPaging({ scopeKey, page: Math.max(1, next) }), [scopeKey]);
     const sharedId = useNgsiSelector((s) => s.entityId);
     const { selectEntity } = useNgsiCommands();
 
@@ -74,6 +87,9 @@ export function EntityTableRoot({
             setShowFilters,
             typeColors: colors,
             pageSize,
+            page,
+            total,
+            setPage,
             stale: result.isFetching && (result.isPlaceholderData || result.isPending),
             error: result.error ? errorMessage(result.error) : null,
         }),
@@ -86,6 +102,9 @@ export function EntityTableRoot({
             showFilters,
             colors,
             pageSize,
+            page,
+            total,
+            setPage,
             result.isFetching,
             result.isPlaceholderData,
             result.isPending,

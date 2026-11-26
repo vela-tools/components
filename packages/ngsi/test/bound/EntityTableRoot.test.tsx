@@ -157,6 +157,30 @@ describe("EntityTableRoot", () => {
         expect((await screen.findByRole("alert")).textContent).toMatch(/entities\.queryEntities: failed/);
     });
 
+    it("fetches one page at a time, reports the total, and resets to the first page when the query changes", async () => {
+        renderWithNgsi(
+            <>
+                <CommandsProbe />
+                <Table pageSize={3} />
+            </>,
+        );
+        await waitFor(() => expect(contract().total).toBe(fixtureEntities.length));
+        expect(contract().page).toBe(1);
+        expect(ids()).toEqual(fixtureEntities.slice(0, 3).map((e) => e.id));
+
+        act(() => contract().setPage?.(3));
+        await waitFor(() => expect(ids()).toEqual(fixtureEntities.slice(6, 9).map((e) => e.id)));
+        expect(contract().page).toBe(3);
+
+        act(() => contract().setPage?.(99));
+        await waitFor(() => expect(contract().page).toBe(Math.ceil(fixtureEntities.length / 3)));
+
+        act(() => void runtimeCommands().setQuery({ types: [fixtureTypes.Camera] }));
+        await waitFor(() => expect(ids()).toEqual(cameraIds.slice(0, 3)));
+        expect(contract().page).toBe(1);
+        expect(contract().total).toBe(cameraIds.length);
+    });
+
     it("keeps the contract value stable while nothing changes", async () => {
         const onValue = vi.fn();
         const ui = (
