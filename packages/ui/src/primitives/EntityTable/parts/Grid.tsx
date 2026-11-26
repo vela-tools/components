@@ -7,7 +7,7 @@ import { useEntityTableContext } from "../EntityTable.context";
 import type { PartProps } from "./types";
 
 export function Grid({ className, style }: PartProps) {
-    const { entities, columns, selectedId, select, showFilters, typeColors, pageSize, stale } =
+    const { entities, columns, selectedId, select, showFilters, typeColors, pageSize, page, total, setPage, stale } =
         useEntityTableContext("Grid");
     const containerRef = useRef<HTMLDivElement>(null);
     const rows = useMemo(() => entityRows(entities), [entities]);
@@ -16,11 +16,17 @@ export function Grid({ className, style }: PartProps) {
         [columns, showFilters, typeColors],
     );
 
+    const paging = useMemo(
+        () => (setPage ? { page: page ?? 1, total, onPageChange: setPage } : undefined),
+        [page, total, setPage],
+    );
+
     useEntityTable(containerRef, {
         rows,
         columnDefs,
         selectedId,
         pageSize,
+        paging,
         onRowClick: (row) => select(row.id),
     });
 
