@@ -19,6 +19,7 @@ import { subscriptionPatch } from "../runtime/subscriptionPatch";
 import { errorMessage } from "./errorMessage";
 import { useSubscriptionEditorState } from "./useSubscriptionEditorState";
 import { unreadableLocks } from "./unreadableLocks";
+import { subscriptionQueryIssue } from "../runtime/predicates";
 
 export type SubscriptionEditorRootProps = {
     defaultValues?: Partial<SubscriptionDraft>;
@@ -89,6 +90,11 @@ export function SubscriptionEditorRoot({
         const result = toQuery();
         if (!result.ok) {
             setQueryError(result.error);
+            return;
+        }
+        const issue = subscriptionQueryIssue(result.query);
+        if (issue) {
+            setQueryError(issue);
             return;
         }
         setQueryError(null);

@@ -29,6 +29,7 @@ export {
     entityMatchesTypes,
     entityAttributeNames,
     draftIssues,
+    subscriptionQueryIssue,
     createSubscriptionDisabled,
     setSubscriptionStatusDisabled,
     updateSubscriptionDisabled,
