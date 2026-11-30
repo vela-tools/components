@@ -84,6 +84,46 @@ describe("SubscriptionEditorRoot", () => {
         );
     });
 
+    it("sends ids with the selected types", async () => {
+        const onCreated = vi.fn();
+        renderWithNgsi(<Editor defaultValues={{ ...completeValues, ids: ["urn:a", "urn:b"] }} onCreated={onCreated} />);
+        await typeRow("Camera");
+        create();
+
+        await waitFor(() =>
+            expect(onCreated).toHaveBeenCalledWith(
+                expect.objectContaining({ types: [fixtureTypes.Camera], ids: ["urn:a", "urn:b"] }),
+            ),
+        );
+    });
+
+    it("matches a pattern against every known type when no type is chosen", async () => {
+        const onCreated = vi.fn();
+        const { types: _types, ...withoutTypes } = completeValues;
+        renderWithNgsi(<Editor defaultValues={{ ...withoutTypes, idPattern: "urn:.*" }} onCreated={onCreated} />);
+        await typeRow("Camera");
+        create();
+
+        await waitFor(() => expect(onCreated).toHaveBeenCalled());
+        const created = onCreated.mock.calls[0][0];
+        expect(created.idPattern).toBe("urn:.*");
+        expect(created.types).toEqual(expect.arrayContaining([fixtureTypes.Camera, fixtureTypes.CrowdFlowObserved]));
+    });
+
+    it("refuses ids together with a pattern", async () => {
+        const onCreated = vi.fn();
+        renderWithNgsi(
+            <Editor defaultValues={{ ...completeValues, ids: ["urn:a"], idPattern: "urn:.*" }} onCreated={onCreated} />,
+        );
+        await typeRow("Camera");
+        create();
+
+        expect(
+            await screen.findByText("A subscription can select entities by ids or by a pattern, not both."),
+        ).toBeTruthy();
+        expect(onCreated).not.toHaveBeenCalled();
+    });
+
     it("keeps the watched attributes the user picked", async () => {
         const onCreated = vi.fn();
         renderWithNgsi(

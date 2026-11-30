@@ -584,8 +584,6 @@ describe("subscriptionQueryIssue", () => {
         expect(
             subscriptionQueryIssue({
                 types: [fixtureTypes.Camera],
-                ids: ["urn:a"],
-                idPattern: "urn:.*",
                 scopeQ: "/a",
                 geoShape: { georel: "within", geometry: "Polygon", coordinates: [] },
                 geoproperty: "location",
@@ -594,6 +592,17 @@ describe("subscriptionQueryIssue", () => {
                 lang: "sl",
                 extra: { orderBy: "a" },
             }),
-        ).toBe("A subscription can't use ids, idPattern, scopeQ, geoShape, geoproperty, pick, omit, lang, orderBy.");
+        ).toBe("A subscription can't use scopeQ, geoShape, geoproperty, pick, omit, lang, orderBy.");
+    });
+
+    it("accepts ids or an id pattern", () => {
+        expect(subscriptionQueryIssue({ types: [fixtureTypes.Camera], ids: ["urn:a", "urn:b"] })).toBeNull();
+        expect(subscriptionQueryIssue({ idPattern: "urn:.*" })).toBeNull();
+    });
+
+    it("rejects ids together with a pattern", () => {
+        expect(subscriptionQueryIssue({ ids: ["urn:a"], idPattern: "urn:.*" })).toBe(
+            "A subscription can select entities by ids or by a pattern, not both.",
+        );
     });
 });

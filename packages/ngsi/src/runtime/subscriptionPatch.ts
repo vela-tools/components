@@ -48,9 +48,16 @@ export function isEmptyPatch(patch: SubscriptionPatch): boolean {
     return Object.values(patch).every((value) => value === undefined);
 }
 
+const sameEntities = (a: SubscriptionDraft, b: SubscriptionDraft) =>
+    sameTypes(a.types, b.types) && sameNames(a.ids ?? [], b.ids ?? []) && (a.idPattern ?? "") === (b.idPattern ?? "");
+
 export function subscriptionPatch(original: SubscriptionDraft, draft: SubscriptionDraft): SubscriptionPatch {
     const patch: SubscriptionPatch = {};
-    if (!sameTypes(original.types, draft.types)) patch.types = draft.types;
+    if (!sameEntities(original, draft)) {
+        patch.types = draft.types;
+        patch.ids = draft.ids ?? [];
+        patch.idPattern = draft.idPattern ?? "";
+    }
     const uri = draft.endpoint?.uri.trim() ?? "";
     if (uri !== (original.endpoint?.uri ?? "")) patch.endpoint = { uri };
     if (!sameNames(original.watchedAttributes, draft.watchedAttributes))
@@ -76,9 +83,13 @@ export function applySubscriptionPatch(
         const value = patch[key] === undefined ? original[key] : patch[key];
         return value === null || value === undefined ? {} : { [key]: value };
     };
+    const ids = patch.ids ?? original.ids;
+    const idPattern = patch.idPattern ?? original.idPattern;
     return {
         id: original.id,
         types: patch.types ?? original.types,
+        ...(ids?.length ? { ids } : {}),
+        ...(idPattern ? { idPattern } : {}),
         watchedAttributes: patch.watchedAttributes ?? original.watchedAttributes,
         ...CLEARABLE.reduce((members, key) => ({ ...members, ...member(key) }), {}),
         status: patch.status ?? (revivesExpired(original, patch, now) ? "active" : original.status),
@@ -89,6 +100,6 @@ export function applySubscriptionPatch(
               : {}),
         ...(original.delivery ? { delivery: original.delivery } : {}),
         ...(original.unreadable ? { unreadable: original.unreadable } : {}),
-        ...(original.selectors ? { selectors: original.selectors } : {}),
+        ...(original.selectors && !patch.types ? { selectors: original.selectors } : {}),
     };
 }

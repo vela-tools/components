@@ -110,6 +110,8 @@ export type Subscription = {
     name?: string;
     description?: string;
     types: EntityTypeRef[];
+    ids?: string[];
+    idPattern?: string;
     watchedAttributes: string[];
     q?: string;
     geo?: GeoFilter;

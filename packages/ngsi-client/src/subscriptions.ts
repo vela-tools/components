@@ -1,4 +1,5 @@
 import type {
+    EntityTypeRef,
     NotificationEndpoint,
     NotificationFormat,
     NotificationPayload,
@@ -93,8 +94,18 @@ function statusOf(raw: RawSubscription): Subscription["status"] {
     return raw.isActive === false || raw.status === "paused" ? "paused" : "active";
 }
 
-function selectorsOf(raw: RawSubscription): SubscriptionEntitySelector[] {
-    return (raw.entities ?? []).flatMap((e) =>
+type RawSelector = NonNullable<RawSubscription["entities"]>[number];
+
+const typeNames = (type: string | undefined) =>
+    (type ?? "")
+        .split(",")
+        .map((t) => t.trim())
+        .filter(Boolean);
+
+const typeSet = (e: RawSelector) => [...new Set(typeNames(e.type))].sort().join(",");
+
+function selectorsOf(entities: RawSelector[]): SubscriptionEntitySelector[] {
+    return entities.flatMap((e) =>
         e.type && (e.id || e.idPattern)
             ? [
                   {
@@ -107,11 +118,35 @@ function selectorsOf(raw: RawSubscription): SubscriptionEntitySelector[] {
     );
 }
 
-const typesOf = (raw: RawSubscription) =>
-    [...new Set((raw.entities ?? []).flatMap((e) => (e.type ? [e.type] : [])))].map(toTypeRef);
+type Selection = Pick<Subscription, "types" | "ids" | "idPattern" | "selectors">;
+
+function selectionOf(raw: RawSubscription): Selection {
+    const entities = raw.entities ?? [];
+    const types = [...new Set(entities.flatMap((e) => typeNames(e.type)))].map(toTypeRef);
+    if (!entities.some((e) => e.id || e.idPattern)) return { types };
+    const oneTypeSet = new Set(entities.map(typeSet)).size === 1;
+    if (oneTypeSet && entities.every((e) => e.id && !e.idPattern))
+        return { types, ids: [...new Set(entities.map((e) => e.id!))] };
+    if (entities.length === 1 && entities[0].idPattern && !entities[0].id)
+        return { types, idPattern: entities[0].idPattern };
+    const selectors = selectorsOf(entities);
+    return { types, ...(selectors.length ? { selectors } : {}) };
+}
+
+function entitySelectors(
+    types: EntityTypeRef[],
+    ids: string[] | undefined,
+    idPattern: string | undefined,
+): Record<string, string>[] {
+    const names = types.map(fromTypeRef);
+    const type = names.join(",");
+    if (ids?.length) return ids.map((id) => ({ type, id }));
+    if (idPattern) return [{ type, idPattern }];
+    return names.map((name) => ({ type: name }));
+}
 
 const brokerSubscription = subscriptionSchema.transform((raw): Subscription => {
-    const selectors = selectorsOf(raw);
+    const { selectors, ...selection } = selectionOf(raw);
     const notify = notifyOf(raw);
     const payload = payloadOf(raw);
     const endpoint = endpointOf(raw);
@@ -120,7 +155,7 @@ const brokerSubscription = subscriptionSchema.transform((raw): Subscription => {
         id: raw.id,
         ...(raw.subscriptionName ? { name: raw.subscriptionName } : {}),
         ...(raw.description ? { description: raw.description } : {}),
-        types: typesOf(raw),
+        ...selection,
         watchedAttributes: raw.watchedAttributes ?? [],
         ...(raw.q ? { q: raw.q } : {}),
         ...(raw.geoQ ? { geo: raw.geoQ } : {}),
@@ -135,7 +170,7 @@ const brokerSubscription = subscriptionSchema.transform((raw): Subscription => {
         status: statusOf(raw),
         ...(endpoint ? { endpoint } : {}),
         ...(delivery ? { delivery } : {}),
-        ...(selectors.length ? { selectors } : {}),
+        ...(selectors?.length ? { selectors } : {}),
     };
 });
 
@@ -262,7 +297,7 @@ function brokerMembers(values: SubscriptionPatch): Members {
     };
     put("subscriptionName", trimmed(values.name));
     put("description", trimmed(values.description));
-    if (values.types) members.entities = values.types.map((t) => ({ type: fromTypeRef(t) }));
+    if (values.types) members.entities = entitySelectors(values.types, values.ids, values.idPattern);
     put("watchedAttributes", values.watchedAttributes);
     put("q", trimmed(values.q));
     put("geoQ", values.geo ? toGeoQuery(values.geo) : values.geo);

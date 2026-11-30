@@ -72,6 +72,57 @@ describe("subscriptionPatch", () => {
     });
 });
 
+describe("entity ids", () => {
+    it("sends types, ids and pattern together when any of them changed", () => {
+        expect(subscriptionPatch(original, { ...draft, ids: ["urn:a"] })).toEqual({
+            types: draft.types,
+            ids: ["urn:a"],
+            idPattern: "",
+        });
+        expect(
+            subscriptionPatch(
+                { ...original, ids: ["urn:a"] },
+                { ...draft, types: [{ type: "Sensor" }], ids: ["urn:a"] },
+            ),
+        ).toEqual({
+            types: [{ type: "Sensor" }],
+            ids: ["urn:a"],
+            idPattern: "",
+        });
+        expect(subscriptionPatch({ ...original, idPattern: "a.*" }, draft)).toEqual({
+            types: draft.types,
+            ids: [],
+            idPattern: "",
+        });
+    });
+
+    it("ignores the order of ids", () => {
+        expect(
+            subscriptionPatch({ ...original, ids: ["urn:a", "urn:b"] }, { ...draft, ids: ["urn:b", "urn:a"] }),
+        ).toEqual({});
+    });
+
+    it("applies ids and a pattern, and drops them when cleared", () => {
+        const withIds = applySubscriptionPatch(original, {
+            types: [{ type: "Sensor" }],
+            ids: ["urn:a"],
+            idPattern: "",
+        });
+        expect(withIds).toMatchObject({ types: [{ type: "Sensor" }], ids: ["urn:a"] });
+        expect(withIds.idPattern).toBeUndefined();
+        const cleared = applySubscriptionPatch(withIds, { types: [{ type: "Sensor" }], ids: [], idPattern: "" });
+        expect(cleared.ids).toBeUndefined();
+    });
+
+    it("drops selectors the editor couldn't show once the types are replaced", () => {
+        const locked: Subscription = { ...original, selectors: [{ type: { type: "Camera" }, id: "urn:x" }] };
+        expect(applySubscriptionPatch(locked, { name: "x" }).selectors).toEqual(locked.selectors);
+        expect(
+            applySubscriptionPatch(locked, { types: [{ type: "Camera" }], ids: [], idPattern: "" }).selectors,
+        ).toBeUndefined();
+    });
+});
+
 describe("applySubscriptionPatch", () => {
     it("replaces, adds and clears members, keeping id, status and delivery", () => {
         const merged = applySubscriptionPatch(original, {

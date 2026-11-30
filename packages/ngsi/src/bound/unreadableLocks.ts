@@ -17,11 +17,13 @@ export function unreadableLocks(subscription: Subscription | undefined): Unreada
     const hasSelectors = !!subscription?.selectors?.length;
     if (!byField.size && !hasSelectors) return {};
     const editor: Partial<Record<SubscriptionEditorField, string>> = {};
-    const query: QueryBuilderLocks = hasSelectors ? { types: SELECTORS_LOCKED } : {};
+    const query: QueryBuilderLocks = hasSelectors ? { types: SELECTORS_LOCKED, entityIds: SELECTORS_LOCKED } : {};
     for (const [field, members] of byField) {
         if (field === "types") query.types = [query.types, reason(members)].filter(Boolean).join(" ");
         else if (field === "q") query.conditions = reason(members);
         else if (field === "geo") query.geo = reason(members);
+        else if (field === "ids" || field === "idPattern")
+            query.entityIds = [query.entityIds, reason(members)].filter(Boolean).join(" ");
         else if (field !== "status" && field !== "delivery") editor[field] = reason(members);
     }
     return { editor, query };
