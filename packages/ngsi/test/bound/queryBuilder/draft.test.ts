@@ -79,10 +79,17 @@ describe("draftToQuery", () => {
         expect(result).toEqual({ ok: true, query: { types: [Camera], q: 'status=="ok"' } });
     });
 
-    it("returns the parse error for text it cannot express", () => {
-        expect(draftToQuery(draft({ mode: "text", text: "type=Camera&attrs=name" }))).toEqual({
+    it("returns the parse error for malformed text", () => {
+        expect(draftToQuery(draft({ mode: "text", text: "type=Camera&limit=-1" }))).toEqual({
             ok: false,
-            error: "Not supported in the query: attrs",
+            error: '"limit" must be a whole number in the query',
+        });
+    });
+
+    it("passes parameters it doesn't model through", () => {
+        expect(draftToQuery(draft({ mode: "text", text: "type=Camera&attrs=name" }))).toEqual({
+            ok: true,
+            query: { types: [{ type: "Camera" }], extra: { attrs: "name" } },
         });
     });
 });
@@ -134,6 +141,37 @@ describe("queryToDraft", () => {
         const d = queryToDraft(query);
         expect(d.mode).toBe("text");
         expect(draftToQuery(d, [Camera])).toEqual({ ok: true, query });
+    });
+
+    it("opens a query with members the builder can't show in text mode, and back to the same query", () => {
+        for (const query of [
+            { types: [{ type: "A" }], ids: ["urn:a"] },
+            { idPattern: "urn:.*", q: "a>1" },
+            { types: [{ type: "A" }], scopeQ: "/x" },
+            { types: [{ type: "A" }], pick: ["name"] },
+            { types: [{ type: "A" }], omit: ["name"] },
+            { types: [{ type: "A" }], lang: "sl" },
+            { types: [{ type: "A" }], geoproperty: "location", geo: { lat: 1, lon: 2, radiusKm: 1 } },
+            {
+                types: [{ type: "A" }],
+                geoShape: {
+                    georel: "within",
+                    geometry: "Polygon" as const,
+                    coordinates: [
+                        [
+                            [1, 2],
+                            [3, 4],
+                            [1, 2],
+                        ],
+                    ],
+                },
+            },
+            { types: [{ type: "A" }], extra: { orderBy: "name" } },
+        ]) {
+            const d = queryToDraft(query);
+            expect(d.mode).toBe("text");
+            expect(draftToQuery(d)).toEqual({ ok: true, query });
+        }
     });
 
     it("opens a query with limit or offset in text mode", () => {

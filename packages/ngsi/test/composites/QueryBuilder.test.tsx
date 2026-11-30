@@ -125,10 +125,10 @@ describe("QueryBuilder", () => {
         const before = listed();
         const queryEntities = vi.spyOn(adapters.entities, "queryEntities");
 
-        switchToText("type=Camera&attrs=name");
+        switchToText("type=Camera&limit=-1");
         run();
 
-        expect((await screen.findByRole("alert")).textContent).toBe("Not supported in the query: attrs");
+        expect((await screen.findByRole("alert")).textContent).toBe('"limit" must be a whole number in the query');
         expect(listed()).toEqual(before);
         expect(queryEntities).not.toHaveBeenCalled();
     });

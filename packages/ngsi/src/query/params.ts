@@ -6,6 +6,27 @@ type ParamWriters = { [K in keyof EntityQuery]-?: (value: NonNullable<EntityQuer
 
 export const fullType = (t: EntityTypeRef) => `${t.contextUri ?? ""}${t.type}`;
 
+const GEO_PARAMS = ["georel", "geometry", "coordinates"] as const;
+
+const MEMBER_PARAMS = {
+    types: ["type"],
+    ids: ["id"],
+    idPattern: ["idPattern"],
+    q: ["q"],
+    scopeQ: ["scopeQ"],
+    geo: GEO_PARAMS,
+    geoShape: GEO_PARAMS,
+    geoproperty: ["geoproperty"],
+    pick: ["pick"],
+    omit: ["omit"],
+    lang: ["lang"],
+    limit: ["limit"],
+    offset: ["offset"],
+    extra: [],
+} as const satisfies Record<keyof EntityQuery, readonly string[]>;
+
+export const MODELLED_PARAMS: ReadonlySet<string> = new Set(Object.values(MEMBER_PARAMS).flat());
+
 const list = (name: string, values: string[]): Param[] => (values.length ? [[name, values.join(",")]] : []);
 
 const text = (name: string, value: string): Param[] => (value ? [[name, value]] : []);

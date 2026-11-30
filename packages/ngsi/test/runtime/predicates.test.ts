@@ -594,6 +594,6 @@ describe("subscriptionQueryIssue", () => {
                 lang: "sl",
                 extra: { orderBy: "a" },
             }),
-        ).toBe("A subscription can't use ids, idPattern, scopeQ, geoShape, geoproperty, pick, omit, lang, extra.");
+        ).toBe("A subscription can't use ids, idPattern, scopeQ, geoShape, geoproperty, pick, omit, lang, orderBy.");
     });
 });

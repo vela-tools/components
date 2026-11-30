@@ -156,9 +156,9 @@ const SUBSCRIPTION_QUERY: Record<keyof EntityQuery, boolean> = {
 };
 
 export function subscriptionQueryIssue(query: EntityQuery): string | null {
-    const dropped = (Object.keys(query) as (keyof EntityQuery)[]).filter(
-        (key) => query[key] !== undefined && !SUBSCRIPTION_QUERY[key],
-    );
+    const dropped = (Object.keys(query) as (keyof EntityQuery)[])
+        .filter((key) => query[key] !== undefined && !SUBSCRIPTION_QUERY[key])
+        .flatMap((key) => (key === "extra" ? Object.keys(query.extra ?? {}) : [key]));
     return dropped.length ? `A subscription can't use ${dropped.join(", ")}.` : null;
 }
 
