@@ -122,7 +122,7 @@ export function createEntitySource(http: Http, config: NgsiLdClientConfig): Enti
 
         async queryEntities(query: EntityQuery, opts) {
             const params = toNgsiParams(brokerQuery(query));
-            if (!hasEntitySelector(query)) {
+            if (!hasEntitySelector(query) && !params.type) {
                 const types = await typeNames(opts?.signal);
                 if (types.length) params.type = types.join(",");
             }

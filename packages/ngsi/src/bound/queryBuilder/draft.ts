@@ -76,13 +76,33 @@ export function previewOf(draft: QueryBuilderDraft): string {
     return buildNgsiQuery({ types: query.types, q: query.q, geo: query.geo });
 }
 
+const IN_BUILDER: Record<keyof EntityQuery, boolean> = {
+    types: true,
+    ids: false,
+    idPattern: false,
+    q: true,
+    scopeQ: false,
+    geo: true,
+    geoShape: false,
+    geoproperty: false,
+    pick: false,
+    omit: false,
+    lang: false,
+    limit: false,
+    offset: false,
+    extra: false,
+};
+
+const onlyBuilderMembers = (query: EntityQuery) =>
+    (Object.keys(query) as (keyof EntityQuery)[]).every((key) => query[key] === undefined || IN_BUILDER[key]);
+
 export function queryToDraft(query: EntityQuery): QueryBuilderDraft {
     const typeKeys = (query.types ?? []).map(typeKey);
     const geo = query.geo ? { ...query.geo } : null;
     const rows = query.q ? parseConditions(query.q) : [];
     const rebuilt = rows.map((r) => `${r.property}${r.operator}${r.value}`).join(";");
     const fitsRows = !query.q || (!/[|()]/.test(query.q) && rebuilt === query.q.trim());
-    const fitsBuilder = fitsRows && query.limit === undefined && query.offset === undefined;
+    const fitsBuilder = fitsRows && onlyBuilderMembers(query);
     const conditions = rows.length ? rows.map((r) => newQueryCondition(r)) : [newQueryCondition()];
 
     if (fitsBuilder) return { typeKeys, mode: "builder", conditions, text: "", geo };

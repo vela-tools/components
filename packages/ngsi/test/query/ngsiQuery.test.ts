@@ -91,12 +91,126 @@ describe("parseNgsiQuery", () => {
         expect(parseNgsiQuery("")).toEqual({});
     });
 
-    it("refuses parameters it cannot express instead of dropping them", () => {
-        expect(() => parseNgsiQuery("type=A&attrs=x")).toThrow("Not supported in the query: attrs");
-        expect(() => parseNgsiQuery("type=A&attrs=x")).toThrow(QueryParseError);
-        expect(() => parseNgsiQuery("georel=within&coordinates=[1,2]")).toThrow("georel");
-        expect(() => parseNgsiQuery("geometry=Polygon&coordinates=[1,2]&georel=near;maxDistance==5")).toThrow("georel");
-        expect(() => parseNgsiQuery("limit=-1")).toThrow("limit");
+    it("reads every modelled parameter into its member", () => {
+        expect(
+            parseNgsiQuery(
+                "type=A|B&id=urn:a,urn:b&idPattern=urn:.*&q=a>1&scopeQ=/x/#&geoproperty=observationSpace&pick=name,level&omit=location&lang=sl&limit=5&offset=10",
+            ),
+        ).toEqual({
+            types: [{ type: "A" }, { type: "B" }],
+            ids: ["urn:a", "urn:b"],
+            idPattern: "urn:.*",
+            q: "a>1",
+            scopeQ: "/x/#",
+            geoproperty: "observationSpace",
+            pick: ["name", "level"],
+            omit: ["location"],
+            lang: "sl",
+            limit: 5,
+            offset: 10,
+        });
+    });
+
+    it("keeps every other parameter in extra, as typed", () => {
+        expect(parseNgsiQuery("type=A&orderBy=name;desc&attrs=x&options=sysAttrs&datasetId=urn:ds:a")).toEqual({
+            types: [{ type: "A" }],
+            extra: { orderBy: "name;desc", attrs: "x", options: "sysAttrs", datasetId: "urn:ds:a" },
+        });
+    });
+
+    it("keeps a type expression with AND groups as typed", () => {
+        expect(parseNgsiQuery("type=(A;B),C")).toEqual({ extra: { type: "(A;B),C" } });
+    });
+
+    it("ignores empty values", () => {
+        expect(parseNgsiQuery("type=&id=&q=&pick=,&lang=&limit=")).toEqual({});
+    });
+
+    it("reads a near;maxDistance query around a Point as the circle, with or without geometry", () => {
+        const circle = { geo: { lat: 46.05, lon: 14.5, radiusKm: 1.5 } };
+        expect(parseNgsiQuery("georel=near;maxDistance==1500&coordinates=[14.5,46.05]")).toEqual(circle);
+        expect(parseNgsiQuery("geometry=Point&coordinates=[14.5,46.05]&georel=near;maxDistance==1500")).toEqual(circle);
+    });
+
+    it("reads every other geo query as a shape", () => {
+        const square = [
+            [
+                [14.49, 46.02],
+                [14.51, 46.02],
+                [14.51, 46.03],
+                [14.49, 46.02],
+            ],
+        ];
+        expect(parseNgsiQuery(`georel=within&geometry=Polygon&coordinates=${JSON.stringify(square)}`)).toEqual({
+            geoShape: { georel: "within", geometry: "Polygon", coordinates: square },
+        });
+        expect(parseNgsiQuery("georel=near;minDistance==200&geometry=Point&coordinates=[14.5,46]")).toEqual({
+            geoShape: { georel: "near;minDistance==200", geometry: "Point", coordinates: [14.5, 46] },
+        });
+        expect(
+            parseNgsiQuery("georel=intersects&geometry=LineString&coordinates=[[14.49,46.02],[14.51,46.02]]"),
+        ).toEqual({
+            geoShape: {
+                georel: "intersects",
+                geometry: "LineString",
+                coordinates: [
+                    [14.49, 46.02],
+                    [14.51, 46.02],
+                ],
+            },
+        });
+        expect(
+            parseNgsiQuery("georel=near;maxDistance==10&geometry=MultiPoint&coordinates=[[1,2],[3,4]]").geoShape,
+        ).toMatchObject({ geometry: "MultiPoint" });
+    });
+
+    it("refuses malformed values with a reason", () => {
+        const fails = (text: string, message: string) => {
+            expect(() => parseNgsiQuery(text)).toThrow(QueryParseError);
+            expect(() => parseNgsiQuery(text)).toThrow(message);
+        };
+        fails("geometry=Polygon&coordinates=[1,2]", '"georel"');
+        fails("georel=within&geometry=Polygon", '"coordinates"');
+        fails("georel=within&coordinates=[[[1,2]]]", '"geometry"');
+        fails("georel=nearby&geometry=Point&coordinates=[1,2]", "not a geo relation");
+        fails("georel=near;maxDistance==x&geometry=Point&coordinates=[1,2]", "not a geo relation");
+        fails("georel=within&geometry=GeometryCollection&coordinates=[]", "not supported");
+        fails("georel=within&geometry=Polygon&coordinates=[1,2", "JSON array");
+        fails("georel=within&geometry=Polygon&coordinates=[1,2]", "don't fit a Polygon");
+        fails("georel=equals&geometry=Point&coordinates=[[1,2]]", "don't fit a Point");
+        fails("limit=-1", "limit");
+        fails("offset=1.5", "offset");
+    });
+
+    it("reads back what buildNgsiQuery writes for every member", () => {
+        const query = {
+            types: [crowd],
+            ids: ["urn:a"],
+            idPattern: "urn:.*",
+            q: "a>1|b<2",
+            scopeQ: "/x",
+            geoShape: {
+                georel: "within",
+                geometry: "MultiPolygon" as const,
+                coordinates: [
+                    [
+                        [
+                            [1, 2],
+                            [3, 4],
+                            [1, 2],
+                        ],
+                    ],
+                ],
+            },
+            geoproperty: "location",
+            pick: ["name"],
+            omit: ["level"],
+            lang: "sl",
+            limit: 1,
+            offset: 2,
+            extra: { orderBy: "name", options: "sysAttrs" },
+        };
+        expect(parseNgsiQuery(buildNgsiQuery(query), [crowd])).toEqual(query);
     });
 });
 

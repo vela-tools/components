@@ -325,6 +325,12 @@ describe("queryEntities", () => {
         expect(lastUrl(fetch).searchParams.get("type")).toBe(types.body.typeList.join(","));
     });
 
+    it("sends a typed-in type expression instead of the type list", async () => {
+        const { src, fetch } = source({ "GET /types": types, "GET /entities": sensors });
+        await src.queryEntities({ extra: { type: "(A;B)" } });
+        expect(lastUrl(fetch).searchParams.get("type")).toBe("(A;B)");
+    });
+
     it("sends no type for ids or pick alone", async () => {
         const { src, fetch } = source({ "GET /types": types, "GET /entities": sensors });
         await src.queryEntities({ ids: ["urn:a"] });

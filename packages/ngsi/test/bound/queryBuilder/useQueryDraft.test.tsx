@@ -70,7 +70,9 @@ describe("useQueryDraft", () => {
     it("reports a text query it cannot parse", async () => {
         const { result } = renderDraft();
         await waitFor(() => expect(result.current.draft.typesLoading).toBe(false));
-        act(() => result.current.draft.setDraft((d) => ({ ...d, mode: "text", text: "foo=bar" })));
+        act(() =>
+            result.current.draft.setDraft((d) => ({ ...d, mode: "text", text: "georel=within&coordinates=[1,2]" })),
+        );
         expect(result.current.draft.toQuery().ok).toBe(false);
     });
 
