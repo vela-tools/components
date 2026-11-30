@@ -16,6 +16,11 @@ const ATTRIBUTE_TYPE_COLORS = {
     Property: "#2563eb",
     GeoProperty: "#16a34a",
     Relationship: "#dc2626",
+    LanguageProperty: "#7c3aed",
+    VocabProperty: "#0891b2",
+    ListProperty: "#4f46e5",
+    ListRelationship: "#db2777",
+    JsonProperty: "#ca8a04",
 };
 
 export function Grid({ height, colorAttributeTypes = false, className, style }: EntityDetailsGridProps) {
