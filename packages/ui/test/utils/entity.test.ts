@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CellComponent } from "tabulator-tables";
 import { generateTypeColors, lightenColor } from "../../src/utils/color";
 import {
+    attributeRowFields,
     columnGroups,
     entityAttributeRows,
     entityRows,
@@ -84,15 +85,87 @@ describe("entityAttributeRows", () => {
         });
         expect(rows.config.value).toBe('{"fps":25}');
         expect(rows.location.value).toBe("Point [4.3,52.1]");
-        expect(rows.hasDevice).toMatchObject({
+        expect(rows.hasDevice).toEqual({
+            key: "hasDevice",
             type: "Relationship",
             value: "urn:ngsi-ld:Device:1",
-            observedAt: "2026-11-09T00:00:00Z",
+            modifiedAt: "2026-11-09T00:00:00Z",
         });
     });
 
-    it("joins the values of multi-instance attributes", () => {
-        expect(entityAttributeRows(crowd)[0]).toMatchObject({ key: "peopleCount", type: "Property", value: "42 | 17" });
+    it("shows a multi-instance attribute as a parent row with one child per instance", () => {
+        const speed = entityAttributeRows(sample).find((r) => r.key === "speed");
+        expect(speed).toMatchObject({ key: "speed", type: "Property", value: "3 instances" });
+        expect(speed?._children).toEqual([
+            { key: "speed", type: "Property", value: 54.5, unitCode: "KMH", datasetId: "urn:ngsi-ld:Dataset:gps" },
+            { key: "speed", type: "Property", value: 55, unitCode: "KMH", datasetId: "default" },
+            { key: "speed", type: "Property", value: 56, unitCode: "KMH", datasetId: "urn:ngsi-ld:Dataset:radar" },
+        ]);
+    });
+
+    it("leaves the type of a parent row empty when the instances differ", () => {
+        const mixed = {
+            id: "x",
+            type: "T",
+            a: [
+                { type: "Property", value: 1 },
+                { type: "VocabProperty", vocab: "v", datasetId: "urn:d" },
+            ],
+        };
+        expect(entityAttributeRows(mixed)[0]).toMatchObject({ type: undefined, value: "2 instances" });
+    });
+
+    it("shows sub-attributes as child rows, at every level", () => {
+        const nested: EntityRecord = {
+            id: "x",
+            type: "T",
+            temperature: {
+                type: "Property",
+                value: 21.5,
+                unitCode: "CEL",
+                observedAt: "2026-11-30T14:07:40Z",
+                createdAt: "2026-11-30T14:07:40.772000Z",
+                accuracy: { type: "Property", value: 0.1, method: { type: "Property", value: "calibrated" } },
+                measuredBy: { type: "Relationship", object: "urn:s" },
+            },
+        };
+        expect(entityAttributeRows(nested)).toEqual([
+            {
+                key: "temperature",
+                type: "Property",
+                value: 21.5,
+                unitCode: "CEL",
+                observedAt: "2026-11-30T14:07:40Z",
+                createdAt: "2026-11-30T14:07:40.772000Z",
+                _children: [
+                    {
+                        key: "accuracy",
+                        type: "Property",
+                        value: 0.1,
+                        _children: [{ key: "method", type: "Property", value: "calibrated" }],
+                    },
+                    { key: "measuredBy", type: "Relationship", value: "urn:s" },
+                ],
+            },
+        ]);
+    });
+
+    it("never shows value members, metadata or previous values as sub-attributes", () => {
+        const e: EntityRecord = {
+            id: "x",
+            type: "T",
+            a: {
+                type: "Property",
+                value: { type: "Point", coordinates: [1, 2] },
+                previousValue: { type: "Property", value: 0 },
+                datasetId: "urn:d",
+            },
+            r: { type: "Relationship", object: "urn:a", objectType: { type: "Building" } },
+            j: { type: "JsonProperty", json: { type: "Property", value: 1 } },
+            l: { type: "ListProperty", valueList: [{ type: "Property", value: 1 }] },
+            t: { type: "Property", value: "Reka", lang: "sl" },
+        };
+        for (const row of entityAttributeRows(e)) expect(row._children).toBeUndefined();
     });
 
     it("formats every newer attribute type", () => {
@@ -121,6 +194,14 @@ describe("entityAttributeRows", () => {
     it("keeps unitCode next to the value", () => {
         const row = entityAttributeRows(sample).find((r) => r.key === "temperature");
         expect(row).toMatchObject({ value: 21.5, unitCode: "CEL" });
+    });
+
+    it("lists the optional fields used by any row, children included", () => {
+        expect(attributeRowFields(entityAttributeRows(camera))).toEqual(new Set(["observedAt", "modifiedAt"]));
+        expect(attributeRowFields(entityAttributeRows(sample))).toEqual(
+            new Set(["unitCode", "datasetId", "observedAt"]),
+        );
+        expect(attributeRowFields([])).toEqual(new Set());
     });
 
     it("returns nothing for a missing entity", () => {

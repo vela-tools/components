@@ -7,13 +7,19 @@ export type EntityRecord = {
     [key: string]: unknown;
 };
 
-type AttributeRow = {
+export type AttributeRow = {
     key: string;
     type?: string;
     value: unknown;
     unitCode?: string;
+    datasetId?: string;
     observedAt?: string;
+    createdAt?: string;
+    modifiedAt?: string;
+    _children?: AttributeRow[];
 };
+
+export type AttributeRowField = "unitCode" | "datasetId" | "observedAt" | "createdAt" | "modifiedAt";
 
 type ColumnGroup = {
     type: string;
@@ -47,6 +53,18 @@ const INSTANCE_META = new Set([
     "createdAt",
     "modifiedAt",
     "deletedAt",
+]);
+
+const VALUE_MEMBERS = new Set([
+    "value",
+    "object",
+    "objectType",
+    "languageMap",
+    "lang",
+    "vocab",
+    "valueList",
+    "objectList",
+    "json",
 ]);
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
@@ -128,6 +146,41 @@ function cellValue(raw: unknown): unknown {
     return instances.length > 1 ? `${value ?? ""} (+${instances.length - 1})` : value;
 }
 
+function isSubAttribute(key: string, raw: unknown): boolean {
+    if (INSTANCE_META.has(key) || VALUE_MEMBERS.has(key) || key.startsWith("previous")) return false;
+    return asInstances(raw).some((i) => typeof i.type === "string");
+}
+
+function instanceRow(key: string, attr: AttributeInstance, datasetId?: string): AttributeRow {
+    const children = Object.entries(attr)
+        .filter(([k, v]) => isSubAttribute(k, v))
+        .map(([k, v]) => attributeRow(k, v));
+    return {
+        key,
+        type: attr.type,
+        value: instanceValue(attr),
+        ...(attr.unitCode && { unitCode: attr.unitCode }),
+        ...((datasetId ?? attr.datasetId) && { datasetId: datasetId ?? attr.datasetId }),
+        ...(attr.observedAt && { observedAt: attr.observedAt }),
+        ...(attr.createdAt && { createdAt: attr.createdAt }),
+        ...(attr.modifiedAt && { modifiedAt: attr.modifiedAt }),
+        ...(children.length > 0 && { _children: children }),
+    };
+}
+
+function attributeRow(key: string, raw: unknown): AttributeRow {
+    const instances = asInstances(raw);
+    if (instances.length === 0) return { key, value: displayValue(raw) };
+    if (instances.length === 1) return instanceRow(key, instances[0]);
+    const types = new Set(instances.map((i) => i.type));
+    return {
+        key,
+        type: types.size === 1 ? instances[0].type : undefined,
+        value: `${instances.length} instances`,
+        _children: instances.map((i) => instanceRow(key, i, i.datasetId ?? "default")),
+    };
+}
+
 export function entityAttributeRows(
     entity: EntityRecord | null | undefined,
     { includeIdAndType = false }: { includeIdAndType?: boolean } = {},
@@ -140,22 +193,20 @@ export function entityAttributeRows(
             if (includeIdAndType) rows.push({ key, value: raw });
             continue;
         }
-        const instances = asInstances(raw);
-        if (instances.length === 0) {
-            rows.push({ key, value: displayValue(raw) });
-            continue;
-        }
-        const values = instances.map(instanceValue);
-        const first = instances[0];
-        rows.push({
-            key,
-            type: first.type,
-            value: values.length === 1 ? values[0] : values.join(" | "),
-            ...(first.unitCode && { unitCode: first.unitCode }),
-            observedAt: first.observedAt ?? first.modifiedAt ?? first.createdAt,
-        });
+        rows.push(attributeRow(key, raw));
     }
     return rows;
+}
+
+export function attributeRowFields(rows: AttributeRow[]): Set<AttributeRowField> {
+    const fields = new Set<AttributeRowField>();
+    const visit = (row: AttributeRow) => {
+        for (const field of ["unitCode", "datasetId", "observedAt", "createdAt", "modifiedAt"] as const)
+            if (row[field] !== undefined) fields.add(field);
+        row._children?.forEach(visit);
+    };
+    rows.forEach(visit);
+    return fields;
 }
 
 export type EntityRow = Record<string, unknown> & { id: string; _raw: EntityRecord };
