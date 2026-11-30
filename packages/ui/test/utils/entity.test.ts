@@ -28,6 +28,38 @@ const crowd: EntityRecord = {
     ],
 };
 
+const sample: EntityRecord = {
+    id: "urn:ngsi-ld:AttributeSample:all",
+    type: "AttributeSample",
+    title: { type: "LanguageProperty", languageMap: { en: "River", sl: ["Reka", "Potok"] } },
+    category: { type: "VocabProperty", vocab: "river" },
+    tags: { type: "VocabProperty", vocab: ["fresh", "protected"] },
+    readings: { type: "ListProperty", valueList: [1, 2, 3] },
+    mixed: { type: "ListProperty", valueList: [1, "a", null, { k: 1 }, [2, 3]] },
+    related: { type: "ListRelationship", objectList: [{ object: "urn:a" }, { object: "urn:b" }] },
+    plainIds: { type: "ListRelationship", objectList: ["urn:c"] },
+    config: { type: "JsonProperty", json: { threshold: 5 } },
+    empty: { type: "JsonProperty", json: null },
+    temperature: {
+        type: "Property",
+        value: 21.5,
+        unitCode: "CEL",
+        accuracy: { type: "Property", value: 0.1 },
+    },
+    future: { type: "FutureProperty", payload: { a: 1 }, observedAt: "2026-11-30T00:00:00Z" },
+    legacy: { type: "FutureProperty", value: "kept" },
+    speed: [
+        { type: "Property", value: 54.5, datasetId: "urn:ngsi-ld:Dataset:gps", unitCode: "KMH" },
+        { type: "Property", value: 55, unitCode: "KMH" },
+        { type: "Property", value: 56, datasetId: "urn:ngsi-ld:Dataset:radar", unitCode: "KMH" },
+    ],
+    noDefault: [
+        { type: "Property", value: 1, datasetId: "urn:a" },
+        { type: "Property", value: 2, datasetId: "urn:b" },
+    ],
+    title_sl: { type: "Property", value: "Reka", lang: "sl" },
+};
+
 const cell = (value: unknown) => ({ getValue: () => value }) as unknown as CellComponent;
 
 describe("entityAttributeRows", () => {
@@ -63,6 +95,34 @@ describe("entityAttributeRows", () => {
         expect(entityAttributeRows(crowd)[0]).toMatchObject({ key: "peopleCount", type: "Property", value: "42 | 17" });
     });
 
+    it("formats every newer attribute type", () => {
+        const rows = Object.fromEntries(entityAttributeRows(sample).map((r) => [r.key, r.value]));
+        expect(rows).toMatchObject({
+            title: "en: River · sl: Reka, Potok",
+            category: "river",
+            tags: "fresh, protected",
+            readings: "1, 2, 3",
+            mixed: '1, a, null, {"k":1}, [2,3]',
+            related: "urn:a, urn:b",
+            plainIds: "urn:c",
+            config: '{"threshold":5}',
+            empty: "null",
+            temperature: 21.5,
+            title_sl: "Reka",
+        });
+    });
+
+    it("shows an unknown type as its value, or as JSON without metadata", () => {
+        const rows = Object.fromEntries(entityAttributeRows(sample).map((r) => [r.key, r]));
+        expect(rows.future).toMatchObject({ type: "FutureProperty", value: '{"payload":{"a":1}}' });
+        expect(rows.legacy.value).toBe("kept");
+    });
+
+    it("keeps unitCode next to the value", () => {
+        const row = entityAttributeRows(sample).find((r) => r.key === "temperature");
+        expect(row).toMatchObject({ value: 21.5, unitCode: "CEL" });
+    });
+
     it("returns nothing for a missing entity", () => {
         expect(entityAttributeRows(null)).toEqual([]);
     });
@@ -74,6 +134,28 @@ describe("entityRows", () => {
         expect(row).toMatchObject({ id: camera.id, type: "Camera", status: "ok" });
         expect(row._raw).toBe(camera);
         expect(row).not.toHaveProperty("@context");
+    });
+
+    it("shows every attribute type in its cell, with the unit", () => {
+        const [row] = entityRows([sample]);
+        expect(row).toMatchObject({
+            title: "en: River · sl: Reka, Potok",
+            tags: "fresh, protected",
+            related: "urn:a, urn:b",
+            config: '{"threshold":5}',
+            temperature: "21.5 CEL",
+        });
+    });
+
+    it("shows the default instance of a multi-instance attribute and how many others there are", () => {
+        const [row] = entityRows([sample]);
+        expect(row.speed).toBe("55 KMH (+2)");
+        expect(row.noDefault).toBe("1 (+1)");
+    });
+
+    it("keeps numbers as numbers when there is no unit", () => {
+        expect(entityRows([camera, crowd])[1]).toMatchObject({ peopleCount: "42 (+1)" });
+        expect(entityRows([{ id: "x", type: "T", n: { type: "Property", value: 3 } }])[0].n).toBe(3);
     });
 });
 

@@ -11,6 +11,7 @@ type AttributeRow = {
     key: string;
     type?: string;
     value: unknown;
+    unitCode?: string;
     observedAt?: string;
 };
 
@@ -23,6 +24,13 @@ type AttributeInstance = {
     type?: string;
     value?: unknown;
     object?: unknown;
+    languageMap?: unknown;
+    vocab?: unknown;
+    valueList?: unknown;
+    objectList?: unknown;
+    json?: unknown;
+    unitCode?: string;
+    datasetId?: string;
     observedAt?: string;
     modifiedAt?: string;
     createdAt?: string;
@@ -30,6 +38,18 @@ type AttributeInstance = {
 
 const META_KEYS = new Set(["@context"]);
 const ID_KEYS = new Set(["id", "type"]);
+const INSTANCE_META = new Set([
+    "type",
+    "unitCode",
+    "datasetId",
+    "instanceId",
+    "observedAt",
+    "createdAt",
+    "modifiedAt",
+    "deletedAt",
+]);
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 
 function displayValue(value: unknown): unknown {
     if (value === null || value === undefined) return value;
@@ -37,22 +57,75 @@ function displayValue(value: unknown): unknown {
     return value;
 }
 
+function listText(items: unknown): string | undefined {
+    if (!Array.isArray(items)) return undefined;
+    return items
+        .map((item) => (isObject(item) || Array.isArray(item) ? JSON.stringify(item) : String(item)))
+        .join(", ");
+}
+
+function termsText(terms: unknown): unknown {
+    return Array.isArray(terms) ? listText(terms) : terms;
+}
+
+function languageText(map: unknown): string | undefined {
+    if (!isObject(map)) return undefined;
+    return Object.entries(map)
+        .map(([lang, text]) => `${lang}: ${termsText(text)}`)
+        .join(" · ");
+}
+
+function targetsText(objectList: unknown): string | undefined {
+    if (!Array.isArray(objectList)) return undefined;
+    return listText(objectList.map((item) => (isObject(item) && "object" in item ? item.object : item)));
+}
+
+function otherText(attr: AttributeInstance): unknown {
+    if ("value" in attr) return displayValue(attr.value);
+    const rest = Object.fromEntries(Object.entries(attr).filter(([k]) => !INSTANCE_META.has(k)));
+    return Object.keys(rest).length ? JSON.stringify(rest) : undefined;
+}
+
 function instanceValue(attr: AttributeInstance): unknown {
     switch (attr.type) {
+        case "Property":
+            return displayValue(attr.value);
         case "GeoProperty": {
             const geo = attr.value as { type?: string; coordinates?: unknown } | undefined;
             return geo ? `${geo.type ?? ""} ${JSON.stringify(geo.coordinates ?? null)}` : undefined;
         }
         case "Relationship":
-            return Array.isArray(attr.object) ? attr.object.join(", ") : attr.object;
+            return termsText(attr.object);
+        case "LanguageProperty":
+            return languageText(attr.languageMap);
+        case "VocabProperty":
+            return termsText(attr.vocab);
+        case "ListProperty":
+            return listText(attr.valueList);
+        case "ListRelationship":
+            return targetsText(attr.objectList);
+        case "JsonProperty":
+            return attr.json === undefined ? undefined : JSON.stringify(attr.json);
         default:
-            return displayValue(attr.value);
+            return otherText(attr);
     }
+}
+
+function withUnit(value: unknown, unitCode: string | undefined): unknown {
+    return unitCode && value !== undefined && value !== null ? `${value} ${unitCode}` : value;
 }
 
 function asInstances(raw: unknown): AttributeInstance[] {
     const list = Array.isArray(raw) ? raw : [raw];
-    return list.filter((a): a is AttributeInstance => typeof a === "object" && a !== null);
+    return list.filter((a): a is AttributeInstance => isObject(a));
+}
+
+function cellValue(raw: unknown): unknown {
+    const instances = asInstances(raw);
+    if (instances.length === 0) return displayValue(raw);
+    const main = instances.find((i) => i.datasetId === undefined) ?? instances[0];
+    const value = withUnit(instanceValue(main), main.unitCode);
+    return instances.length > 1 ? `${value ?? ""} (+${instances.length - 1})` : value;
 }
 
 export function entityAttributeRows(
@@ -78,6 +151,7 @@ export function entityAttributeRows(
             key,
             type: first.type,
             value: values.length === 1 ? values[0] : values.join(" | "),
+            ...(first.unitCode && { unitCode: first.unitCode }),
             observedAt: first.observedAt ?? first.modifiedAt ?? first.createdAt,
         });
     }
@@ -89,7 +163,10 @@ export type EntityRow = Record<string, unknown> & { id: string; _raw: EntityReco
 export function entityRows(entities: EntityRecord[]): EntityRow[] {
     return entities.map((entity) => {
         const row: EntityRow = { id: entity.id, _raw: entity };
-        for (const attr of entityAttributeRows(entity, { includeIdAndType: true })) row[attr.key] = attr.value;
+        for (const [key, raw] of Object.entries(entity)) {
+            if (META_KEYS.has(key)) continue;
+            row[key] = ID_KEYS.has(key) ? raw : cellValue(raw);
+        }
         return row;
     });
 }
