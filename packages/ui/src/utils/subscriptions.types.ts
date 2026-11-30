@@ -38,6 +38,8 @@ export type SubscriptionRecord = {
     description?: string;
     expiresAt?: string;
     types: string[];
+    ids?: string[];
+    idPattern?: string;
     watchedAttributes: string[];
     q?: string;
     geo?: QueryBuilderGeo;

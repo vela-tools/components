@@ -140,8 +140,8 @@ function payloadIssues(draft: Partial<SubscriptionDraft>): DraftIssue[] {
 
 const SUBSCRIPTION_QUERY: Record<keyof EntityQuery, boolean> = {
     types: true,
-    ids: false,
-    idPattern: false,
+    ids: true,
+    idPattern: true,
     q: true,
     scopeQ: false,
     geo: true,
@@ -159,7 +159,10 @@ export function subscriptionQueryIssue(query: EntityQuery): string | null {
     const dropped = (Object.keys(query) as (keyof EntityQuery)[])
         .filter((key) => query[key] !== undefined && !SUBSCRIPTION_QUERY[key])
         .flatMap((key) => (key === "extra" ? Object.keys(query.extra ?? {}) : [key]));
-    return dropped.length ? `A subscription can't use ${dropped.join(", ")}.` : null;
+    if (dropped.length) return `A subscription can't use ${dropped.join(", ")}.`;
+    if (query.ids?.length && query.idPattern)
+        return "A subscription can select entities by ids or by a pattern, not both.";
+    return null;
 }
 
 export function draftIssues(
@@ -244,7 +247,7 @@ function notifyRemovals(original: Subscription, patch: SubscriptionPatch): Draft
 }
 
 export const SELECTORS_LOCKED =
-    "This subscription also selects entities by id, which can't be edited here, so its types can't be changed. Delete the subscription and create it again.";
+    "This subscription selects entities by id in a way that can't be edited here, so its types and ids can't be changed. Delete the subscription and create it again.";
 
 function unreadableIssues(original: Subscription, patch: SubscriptionPatch): DraftIssue[] {
     const byField = new Map<keyof SubscriptionDraft, string[]>();

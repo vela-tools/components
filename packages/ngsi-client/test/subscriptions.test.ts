@@ -519,6 +519,86 @@ describe("entity selectors", () => {
     });
 });
 
+describe("entity selectors as ids and an id pattern", () => {
+    const listOne = async (entities: unknown) => {
+        const raw = {
+            id: "urn:s:ids",
+            type: "Subscription",
+            entities,
+            notification: { endpoint: { uri: "https://h/x" } },
+        };
+        const { s } = store({ "GET /subscriptions": { status: 200, headers: {}, body: [raw] } });
+        return (await s.list())[0];
+    };
+
+    it("reads one id per selector with the same types as ids", async () => {
+        const sub = await listOne([
+            { type: "Building,ParkingSpot", id: "urn:a" },
+            { type: "ParkingSpot, Building", id: "urn:b" },
+        ]);
+        expect(sub).toMatchObject({ types: [{ type: "Building" }, { type: "ParkingSpot" }], ids: ["urn:a", "urn:b"] });
+        expect(sub.selectors).toBeUndefined();
+    });
+
+    it("reads a single pattern selector as idPattern", async () => {
+        const sub = await listOne({ type: "Building", idPattern: "urn:.*" });
+        expect(sub).toMatchObject({ types: [{ type: "Building" }], idPattern: "urn:.*" });
+        expect(sub.selectors).toBeUndefined();
+    });
+
+    it("keeps other mixes as selectors the editor can't show", async () => {
+        for (const entities of [
+            [
+                { type: "Building", id: "urn:a" },
+                { type: "ParkingSpot", id: "urn:b" },
+            ],
+            [{ type: "Building", id: "urn:a" }, { type: "Building" }],
+            [
+                { type: "Building", idPattern: "a.*" },
+                { type: "Building", idPattern: "b.*" },
+            ],
+        ]) {
+            const sub = await listOne(entities);
+            expect(sub.ids).toBeUndefined();
+            expect(sub.idPattern).toBeUndefined();
+            expect(sub.selectors?.length).toBeGreaterThan(0);
+        }
+    });
+
+    it("creates one selector per id, each with the type list", async () => {
+        const { s, fetch } = store({ "POST /subscriptions": { status: 201, headers: {}, body: null } });
+        await s.create({
+            types: [{ type: "Building" }, { type: "Camera", contextUri: "https://example.org/" }],
+            ids: ["urn:a", "urn:b"],
+            watchedAttributes: [],
+            endpoint: { uri: "https://h/x" },
+        });
+        expect(sent(fetch).body.entities).toEqual([
+            { type: "Building,https://example.org/Camera", id: "urn:a" },
+            { type: "Building,https://example.org/Camera", id: "urn:b" },
+        ]);
+    });
+
+    it("creates one selector for a pattern", async () => {
+        const { s, fetch } = store({ "POST /subscriptions": { status: 201, headers: {}, body: null } });
+        await s.create({
+            types: [{ type: "Building" }],
+            idPattern: "urn:.*",
+            watchedAttributes: [],
+            endpoint: { uri: "https://h/x" },
+        });
+        expect(sent(fetch).body.entities).toEqual([{ type: "Building", idPattern: "urn:.*" }]);
+    });
+
+    it("PATCHes the whole entities member, and back to one selector per type when ids are cleared", async () => {
+        const { s, fetch } = store({ "PATCH /subscriptions/urn:s:1": { status: 204, headers: {}, body: null } });
+        await s.update("urn:s:1", { types: [{ type: "Building" }], ids: ["urn:a"], idPattern: "" });
+        expect(sent(fetch).body).toEqual({ entities: [{ type: "Building", id: "urn:a" }] });
+        await s.update("urn:s:1", { types: [{ type: "Building" }, { type: "Camera" }], ids: [], idPattern: "" });
+        expect(sent(fetch).body).toEqual({ entities: [{ type: "Building" }, { type: "Camera" }] });
+    });
+});
+
 describe("unreadable members", () => {
     const raw = {
         id: "urn:s:bad",

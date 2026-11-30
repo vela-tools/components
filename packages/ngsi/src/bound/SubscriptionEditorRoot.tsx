@@ -59,6 +59,8 @@ export function SubscriptionEditorRoot({
         const types = source?.types ?? selectedTypes;
         const query: EntityQuery = {
             ...(types.length ? { types } : {}),
+            ...(source?.ids?.length ? { ids: source.ids } : {}),
+            ...(source?.idPattern ? { idPattern: source.idPattern } : {}),
             ...(source?.q ? { q: source.q } : {}),
             ...(source?.geo ? { geo: source.geo } : {}),
         };
@@ -97,11 +99,19 @@ export function SubscriptionEditorRoot({
             setQueryError(issue);
             return;
         }
+        const { types: chosen = [], ids, idPattern, q, geo } = result.query;
+        const byId = !!(ids?.length || idPattern);
+        const types = byId && !chosen.length ? (infos ?? []).map((info) => info.type) : chosen;
+        if (byId && !types.length) {
+            setQueryError("Choose an entity type: the broker has no types to match the ids against.");
+            return;
+        }
         setQueryError(null);
-        const { types = [], q, geo } = result.query;
         const next: SubscriptionDraft = {
             ...toDraftMembers(values, baseline ? [] : conditionProperties(draft)),
             types,
+            ...(ids?.length ? { ids } : {}),
+            ...(idPattern ? { idPattern } : {}),
             ...(q ? { q } : {}),
             ...(geo ? { geo } : {}),
         };
@@ -119,7 +129,7 @@ export function SubscriptionEditorRoot({
             setDraft(queryToDraft(initial.query));
             onCreated?.(created);
         });
-    }, [toQuery, values, draft, baseline, update, create, setDraft, initial, onCreated, onUpdated]);
+    }, [toQuery, values, draft, baseline, update, create, setDraft, initial, onCreated, onUpdated, infos]);
 
     const resetConditions = useCallback(() => setDraft(clearConditions), [setDraft]);
 

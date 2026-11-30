@@ -34,6 +34,18 @@ describe("SubscriptionList.Rows and Row", () => {
         expect(screen.getByText("Can't read: throttling, q")).toBeTruthy();
     });
 
+    it("shows the ids or the id pattern next to the types", () => {
+        const marked = [
+            { ...subscriptions[0], ids: ["urn:a"] },
+            { ...subscriptions[1], ids: ["urn:a", "urn:b", "urn:c"] },
+            { ...subscriptions[0], id: "urn:s:p", idPattern: "urn:.*" },
+        ];
+        renderPart(<Rows />, SubscriptionListProvider, fakeSubscriptionListContext({ subscriptions: marked }));
+        expect(screen.getByText("urn:a")).toBeTruthy();
+        expect(screen.getByText("3 ids").closest("[title]")?.getAttribute("title")).toBe("urn:a\nurn:b\nurn:c");
+        expect(screen.getByText("id ~ urn:.*")).toBeTruthy();
+    });
+
     it("Row selects its subscription and marks the selected one", () => {
         const context = fakeSubscriptionListContext({ selectedId: subscriptions[0].id });
         renderPart(

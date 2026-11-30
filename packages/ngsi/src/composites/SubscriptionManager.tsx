@@ -83,6 +83,7 @@ function SubscriptionManagerView({
                                 <SubscriptionEditor.Description />
                                 <SubscriptionEditor.Endpoint />
                                 <QueryBuilder.EntityTypes />
+                                <QueryBuilder.EntityIds />
                                 <QueryBuilder.Conditions>
                                     <QueryBuilder.Preview />
                                 </QueryBuilder.Conditions>
