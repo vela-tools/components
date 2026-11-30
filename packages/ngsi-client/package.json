@@ -58,6 +58,6 @@
   },
   "devDependencies": {
     "@vela-tools/ngsi": "^1.0.0",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   }
 }
