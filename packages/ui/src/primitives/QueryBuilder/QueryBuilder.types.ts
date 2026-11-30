@@ -4,6 +4,7 @@ export type QueryBuilderType = {
     count?: number;
     color?: string;
     properties: string[];
+    attributes?: string[];
 };
 
 export type QueryBuilderCondition = {
@@ -20,12 +21,18 @@ export type QueryBuilderGeo = {
     radiusKm: number;
 };
 
+export type QueryBuilderEntityIds = { mode: "ids" | "pattern"; value: string };
+
+export type QueryBuilderAttributes = { mode: "pick" | "omit"; names: string[] };
+
 export type QueryBuilderDraft = {
     typeKeys: string[];
     mode: "builder" | "text";
     conditions: QueryBuilderCondition[];
     text: string;
     geo: QueryBuilderGeo | null;
+    entityIds?: QueryBuilderEntityIds;
+    attributes?: QueryBuilderAttributes;
 };
 
 export type QueryBuilderSavedItem = {

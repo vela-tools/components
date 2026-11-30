@@ -7,6 +7,8 @@ import { QueryBuilderProvider } from "../../../../src/primitives/QueryBuilder/Qu
 import { Actions } from "../../../../src/primitives/QueryBuilder/parts/Actions";
 import { Conditions } from "../../../../src/primitives/QueryBuilder/parts/Conditions";
 import { EntityTypes } from "../../../../src/primitives/QueryBuilder/parts/EntityTypes";
+import { EntityIds } from "../../../../src/primitives/QueryBuilder/parts/EntityIds";
+import { Attributes } from "../../../../src/primitives/QueryBuilder/parts/Attributes";
 import { Error } from "../../../../src/primitives/QueryBuilder/parts/Error";
 import { GeoRegion } from "../../../../src/primitives/QueryBuilder/parts/GeoRegion";
 import { Preview } from "../../../../src/primitives/QueryBuilder/parts/Preview";
@@ -63,6 +65,14 @@ describe("QueryBuilder.Conditions", () => {
     it("disables removing the only condition", () => {
         renderPart(<Conditions />, QueryBuilderProvider, fakeQueryBuilderContext());
         expect(button("Remove condition").disabled).toBe(true);
+    });
+
+    it("disables the value of an exists row", () => {
+        const context = fakeQueryBuilderContext({
+            draft: queryDraft({ conditions: [newQueryCondition({ property: "status", operator: "exists" })] }),
+        });
+        renderPart(<Conditions />, QueryBuilderProvider, context);
+        expect((screen.getByRole("textbox", { name: "Value" }) as HTMLInputElement).disabled).toBe(true);
     });
 
     it("switches to text mode seeded from the preview", () => {
@@ -219,6 +229,82 @@ describe("QueryBuilder.SavedQueries", () => {
             fakeQueryBuilderContext({ saved: fakeSavedQueries({ items: [] }) }),
         );
         expect(screen.getByText("No saved queries.")).toBeTruthy();
+    });
+});
+
+describe("QueryBuilder.EntityIds", () => {
+    it("writes typed ids into the draft", () => {
+        const context = fakeQueryBuilderContext();
+        renderPart(<EntityIds />, QueryBuilderProvider, context);
+        fireEvent.change(screen.getByRole("textbox", { name: "Entity ids" }), { target: { value: "urn:a, urn:b" } });
+        expect(context.setDraft).toHaveBeenCalledWith({
+            ...context.draft,
+            entityIds: { mode: "ids", value: "urn:a, urn:b" },
+        });
+    });
+
+    it("switches to a pattern and keeps the text", () => {
+        const context = fakeQueryBuilderContext({ draft: queryDraft({ entityIds: { mode: "ids", value: "urn:.*" } }) });
+        renderPart(<EntityIds />, QueryBuilderProvider, context);
+        fireEvent.click(screen.getByRole("radio", { name: "Pattern" }));
+        expect(context.setDraft).toHaveBeenCalledWith({
+            ...context.draft,
+            entityIds: { mode: "pattern", value: "urn:.*" },
+        });
+    });
+
+    it("labels the input after the mode", () => {
+        renderPart(
+            <EntityIds />,
+            QueryBuilderProvider,
+            fakeQueryBuilderContext({ draft: queryDraft({ entityIds: { mode: "pattern", value: "x" } }) }),
+        );
+        expect((screen.getByRole("textbox", { name: "Entity id pattern" }) as HTMLInputElement).value).toBe("x");
+    });
+
+    it("is disabled with the lock reason", () => {
+        renderPart(
+            <EntityIds />,
+            QueryBuilderProvider,
+            fakeQueryBuilderContext({ locked: { entityIds: "Can't edit ids here." } }),
+        );
+        expect(screen.getByText("Can't edit ids here.")).toBeTruthy();
+    });
+});
+
+describe("QueryBuilder.Attributes", () => {
+    it("shows the selected mode and names", () => {
+        renderPart(
+            <Attributes />,
+            QueryBuilderProvider,
+            fakeQueryBuilderContext({ draft: queryDraft({ attributes: { mode: "omit", names: ["status"] } }) }),
+        );
+        expect((screen.getByRole("radio", { name: "Hide" }) as HTMLInputElement).checked).toBe(true);
+        expect(screen.getByText("status")).toBeTruthy();
+    });
+
+    it("offers the selected types' attributes and adds the chosen one", () => {
+        const context = fakeQueryBuilderContext();
+        renderPart(<Attributes />, QueryBuilderProvider, context);
+        fireEvent.click(screen.getByLabelText("Attributes to show", { selector: "input" }));
+        expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["status", "temperature"]);
+        fireEvent.click(screen.getByRole("option", { name: "temperature" }));
+        expect(context.setDraft).toHaveBeenCalledWith({
+            ...context.draft,
+            attributes: { mode: "pick", names: ["temperature"] },
+        });
+    });
+
+    it("switches between show only and hide, keeping the names", () => {
+        const context = fakeQueryBuilderContext({
+            draft: queryDraft({ attributes: { mode: "pick", names: ["status"] } }),
+        });
+        renderPart(<Attributes />, QueryBuilderProvider, context);
+        fireEvent.click(screen.getByRole("radio", { name: "Hide" }));
+        expect(context.setDraft).toHaveBeenCalledWith({
+            ...context.draft,
+            attributes: { mode: "omit", names: ["status"] },
+        });
     });
 });
 

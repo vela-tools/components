@@ -214,6 +214,32 @@ describe("parseNgsiQuery", () => {
     });
 });
 
+describe("parseConditions with exists", () => {
+    it("reads a bare attribute as an exists row", () => {
+        expect(parseConditions("level;temperature.observedAt;address[city]")).toEqual([
+            { property: "level", operator: "exists", value: "" },
+            { property: "temperature.observedAt", operator: "exists", value: "" },
+            { property: "address[city]", operator: "exists", value: "" },
+        ]);
+    });
+
+    it("skips non-existence and groups", () => {
+        expect(parseConditions('!level;(a|b);name=="x"')).toEqual([{ property: "name", operator: "==", value: '"x"' }]);
+    });
+
+    it("writes an exists condition as the bare attribute", () => {
+        expect(
+            buildNgsiQuery({
+                conditions: [
+                    { property: "level", operator: "exists", value: "" },
+                    { property: "a", operator: ">", value: "1" },
+                    { property: "b", operator: ">", value: "" },
+                ],
+            }),
+        ).toBe("q=level;a>1");
+    });
+});
+
 describe("parseConditions", () => {
     it("splits a q string into rows and skips parts that are not a comparison", () => {
         expect(parseConditions('peopleCount>=10;status=="open";(a|b)')).toEqual([

@@ -18,7 +18,13 @@ export type QueryBuilderSavedContextValue = {
     remove?: (id: string) => void;
 };
 
-export type QueryBuilderLocks = { types?: string; conditions?: string; geo?: string };
+export type QueryBuilderLocks = {
+    types?: string;
+    conditions?: string;
+    geo?: string;
+    entityIds?: string;
+    attributes?: string;
+};
 
 export type QueryBuilderContextValue = {
     draft: QueryBuilderDraft;

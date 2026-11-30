@@ -5,9 +5,17 @@ export type QueryCondition = { property: string; operator: string; value: string
 
 export type NgsiQueryInput = EntityQuery & { conditions?: QueryCondition[] };
 
+export const EXISTS_OPERATOR = "exists";
+
+export const isCompleteCondition = (c: QueryCondition) =>
+    !!(c.property && c.operator && (c.value || c.operator === EXISTS_OPERATOR));
+
+export const conditionText = (c: QueryCondition) =>
+    c.operator === EXISTS_OPERATOR ? c.property : `${c.property}${c.operator}${c.value}`;
+
 export function buildNgsiQuery({ conditions, ...query }: NgsiQueryInput): string {
-    const valid = (conditions ?? []).filter((c) => c.property && c.operator && c.value);
-    const q = [query.q, ...valid.map((c) => `${c.property}${c.operator}${c.value}`)].filter(Boolean).join(";");
+    const valid = (conditions ?? []).filter(isCompleteCondition);
+    const q = [query.q, ...valid.map(conditionText)].filter(Boolean).join(";");
     return Object.entries(toNgsiParams({ ...query, q: q || undefined }))
         .map(([name, value]) => `${name}=${value}`)
         .join("&");
@@ -160,9 +168,15 @@ export function parseNgsiQuery(query: string, knownTypes: EntityTypeRef[] = []):
     return result;
 }
 
+const COMPARISON = /^(.+?)(>=|<=|==|!=|~=|>|<)(.+)$/;
+
+const ATTRIBUTE = /^[^\s=!<>~|();"']+$/;
+
 export function parseConditions(q: string): QueryCondition[] {
-    return q
-        .split(";")
-        .map((s) => /^(.+?)(>=|<=|==|!=|~=|>|<)(.+)$/.exec(s.trim()))
-        .flatMap((m) => (m ? [{ property: m[1], operator: m[2], value: m[3] }] : []));
+    return q.split(";").flatMap((part) => {
+        const s = part.trim();
+        const m = COMPARISON.exec(s);
+        if (m) return [{ property: m[1], operator: m[2], value: m[3] }];
+        return ATTRIBUTE.test(s) ? [{ property: s, operator: EXISTS_OPERATOR, value: "" }] : [];
+    });
 }

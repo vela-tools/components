@@ -1,4 +1,5 @@
-import { newQueryCondition, type QueryBuilderDraft } from "@vela-tools/ui";
+import { newQueryCondition, QUERY_EXISTS_OPERATOR, type QueryBuilderDraft } from "@vela-tools/ui";
+import { EXISTS_OPERATOR } from "../../../src/query/ngsiQuery";
 import { describe, expect, it } from "vitest";
 import { fixtureSavedQueries, fixtureTypes } from "../../../src/testing/fixtures";
 import type { EntityTypeInfo } from "../../../src/types";
@@ -50,6 +51,20 @@ describe("toBuilderTypes", () => {
         expect(camera.color).toMatch(/^#/);
         expect(place).toMatchObject({ label: "OSMPlace", count: undefined, properties: ["name"] });
     });
+
+    it("offers every attribute name for pick and omit", () => {
+        const [camera] = toBuilderTypes([
+            {
+                type: Camera,
+                attributes: [
+                    { name: "status", kind: "Property" },
+                    { name: "location", kind: "GeoProperty" },
+                    { name: "hasDevice", kind: "Relationship" },
+                ],
+            },
+        ]);
+        expect(camera.attributes).toEqual(["status", "location", "hasDevice"]);
+    });
 });
 
 describe("draftToQuery", () => {
@@ -94,7 +109,71 @@ describe("draftToQuery", () => {
     });
 });
 
+describe("draftToQuery with the builder parts", () => {
+    it("splits ids on commas and spaces", () => {
+        expect(draftToQuery(draft({ entityIds: { mode: "ids", value: " urn:a,urn:b  urn:c, " } }))).toEqual({
+            ok: true,
+            query: { ids: ["urn:a", "urn:b", "urn:c"] },
+        });
+    });
+
+    it("sends a pattern as typed, trimmed", () => {
+        expect(draftToQuery(draft({ entityIds: { mode: "pattern", value: " urn:.*b00[1-3] " } }))).toEqual({
+            ok: true,
+            query: { idPattern: "urn:.*b00[1-3]" },
+        });
+    });
+
+    it("leaves out blank ids, patterns and attribute lists", () => {
+        expect(
+            draftToQuery(
+                draft({
+                    entityIds: { mode: "pattern", value: "  " },
+                    attributes: { mode: "omit", names: [" "] },
+                }),
+            ),
+        ).toEqual({ ok: true, query: {} });
+    });
+
+    it("sends the attributes as pick or omit", () => {
+        expect(draftToQuery(draft({ attributes: { mode: "pick", names: ["name"] } }))).toEqual({
+            ok: true,
+            query: { pick: ["name"] },
+        });
+        expect(draftToQuery(draft({ attributes: { mode: "omit", names: ["location"] } }))).toEqual({
+            ok: true,
+            query: { omit: ["location"] },
+        });
+    });
+
+    it("sends an exists condition as the bare attribute, without a value", () => {
+        const conditions = [
+            newQueryCondition({ property: "level", operator: QUERY_EXISTS_OPERATOR }),
+            newQueryCondition({ property: "a", operator: ">", value: "" }),
+        ];
+        expect(draftToQuery(draft({ conditions }))).toEqual({ ok: true, query: { q: "level" } });
+        expect(conditionProperties(draft({ conditions }))).toEqual(["level"]);
+    });
+
+    it("uses the same exists operator as the UI", () => {
+        expect(EXISTS_OPERATOR).toBe(QUERY_EXISTS_OPERATOR);
+    });
+});
+
 describe("previewOf", () => {
+    it("shows ids, attributes and exists conditions", () => {
+        expect(
+            previewOf(
+                draft({
+                    typeKeys: [typeKey({ type: "Building" })],
+                    entityIds: { mode: "pattern", value: "urn:.*" },
+                    conditions: [newQueryCondition({ property: "level", operator: QUERY_EXISTS_OPERATOR })],
+                    attributes: { mode: "pick", names: ["name"] },
+                }),
+            ),
+        ).toBe("type=Building&idPattern=urn:.*&q=level&pick=name");
+    });
+
     it("shows the built query in builder mode, with the radius in metres", () => {
         const preview = previewOf(
             draft({
@@ -143,13 +222,41 @@ describe("queryToDraft", () => {
         expect(draftToQuery(d, [Camera])).toEqual({ ok: true, query });
     });
 
+    it("opens ids, an id pattern, pick and omit in builder mode, and back to the same query", () => {
+        for (const [query, members] of [
+            [
+                { types: [{ type: "A" }], ids: ["urn:a", "urn:b"], pick: ["name", "level"] },
+                {
+                    entityIds: { mode: "ids", value: "urn:a, urn:b" },
+                    attributes: { mode: "pick", names: ["name", "level"] },
+                },
+            ],
+            [
+                { idPattern: "urn:.*", q: "a>1", omit: ["location"] },
+                { entityIds: { mode: "pattern", value: "urn:.*" }, attributes: { mode: "omit", names: ["location"] } },
+            ],
+        ] as const) {
+            const d = queryToDraft(query as never);
+            expect(d).toMatchObject({ mode: "builder", ...members });
+            expect(draftToQuery(d)).toEqual({ ok: true, query });
+        }
+    });
+
+    it("opens an exists condition as a row", () => {
+        const d = queryToDraft({ q: "level;a>1" });
+        expect(d.mode).toBe("builder");
+        expect(d.conditions).toMatchObject([
+            { property: "level", operator: "exists", value: "" },
+            { property: "a", operator: ">", value: "1" },
+        ]);
+        expect(draftToQuery(d)).toEqual({ ok: true, query: { q: "level;a>1" } });
+    });
+
     it("opens a query with members the builder can't show in text mode, and back to the same query", () => {
         for (const query of [
-            { types: [{ type: "A" }], ids: ["urn:a"] },
-            { idPattern: "urn:.*", q: "a>1" },
+            { types: [{ type: "A" }], ids: ["urn:a"], idPattern: "urn:.*" },
+            { types: [{ type: "A" }], pick: ["name"], omit: ["level"] },
             { types: [{ type: "A" }], scopeQ: "/x" },
-            { types: [{ type: "A" }], pick: ["name"] },
-            { types: [{ type: "A" }], omit: ["name"] },
             { types: [{ type: "A" }], lang: "sl" },
             { types: [{ type: "A" }], geoproperty: "location", geo: { lat: 1, lon: 2, radiusKm: 1 } },
             {

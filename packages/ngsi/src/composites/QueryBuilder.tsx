@@ -21,7 +21,8 @@ const panelStyle: CSSProperties = {
     display: "flex",
     flexDirection: "column",
     height: "100%",
-    overflow: "hidden",
+    overflowX: "hidden",
+    overflowY: "auto",
 };
 
 export function QueryBuilder({
@@ -39,13 +40,18 @@ export function QueryBuilder({
             onAddPresetLocation={onAddPresetLocation}
             operators={operators}
         >
-            <Box className={className} style={{ ...panelStyle, ...style }}>
+            <Box
+                className={["vela-thin-scroll", className].filter(Boolean).join(" ")}
+                style={{ ...panelStyle, ...style }}
+            >
                 <QueryBuilderParts.EntityTypes />
                 <QueryBuilderParts.Conditions>
                     <QueryBuilderParts.Preview />
                     <QueryBuilderParts.Actions />
                     <QueryBuilderParts.Error />
                 </QueryBuilderParts.Conditions>
+                <QueryBuilderParts.EntityIds />
+                <QueryBuilderParts.Attributes />
                 <QueryBuilderParts.GeoRegion />
                 <QueryBuilderParts.SavedQueries />
             </Box>
