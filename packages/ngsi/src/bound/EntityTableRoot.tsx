@@ -56,7 +56,9 @@ export function EntityTableRoot({
     if (page !== paging.page || paging.scopeKey !== scopeKey) setPaging({ scopeKey, page });
     const setPage = useCallback((next: number) => setPaging({ scopeKey, page: Math.max(1, next) }), [scopeKey]);
     const sharedId = useNgsiSelector((s) => s.entityId);
-    const { selectEntity } = useNgsiCommands();
+    const sysAttrs = useNgsiSelector((s) => s.sysAttrs);
+    const { selectEntity, setSysAttrs: setStoreSysAttrs } = useNgsiCommands();
+    const setSysAttrs = useCallback((on: boolean) => void setStoreSysAttrs(on), [setStoreSysAttrs]);
 
     const [columns, setColumns] = useState(defaultColumns);
     const [showFilters, setShowFilters] = useState(false);
@@ -85,6 +87,8 @@ export function EntityTableRoot({
             select,
             showFilters,
             setShowFilters,
+            sysAttrs,
+            setSysAttrs,
             typeColors: colors,
             pageSize,
             page,
@@ -100,6 +104,8 @@ export function EntityTableRoot({
             selectedId,
             select,
             showFilters,
+            sysAttrs,
+            setSysAttrs,
             colors,
             pageSize,
             page,

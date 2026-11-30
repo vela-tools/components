@@ -1,9 +1,10 @@
-import { ColumnChooser, Error, FiltersToggle, Grid, Toolbar } from "./parts";
+import { ColumnChooser, Error, FiltersToggle, Grid, SysAttrsToggle, Toolbar } from "./parts";
 
 export const EntityTable = {
     Grid,
     Toolbar,
     FiltersToggle,
+    SysAttrsToggle,
     ColumnChooser,
     Error,
 };
@@ -16,5 +17,6 @@ export type {
     EntityTableColumnChooserProps,
     EntityTableFiltersToggleProps,
     EntityTablePartProps,
+    EntityTableSysAttrsToggleProps,
     EntityTableToolbarProps,
 } from "./parts";

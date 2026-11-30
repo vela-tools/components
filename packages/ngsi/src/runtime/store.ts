@@ -5,6 +5,7 @@ export type SelectionState = {
     entityId: string | null;
     attribute: string | null;
     query: EntityQuery;
+    sysAttrs: boolean;
 };
 
 const initialSelection: SelectionState = {
@@ -12,6 +13,7 @@ const initialSelection: SelectionState = {
     entityId: null,
     attribute: null,
     query: {},
+    sysAttrs: false,
 };
 
 export type SelectionStore = {

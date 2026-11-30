@@ -65,7 +65,7 @@ export function EntityBrowser({
                         />
                     </Tabs.Panel>
                     <Tabs.Panel value="rawjson">
-                        <EntityJson />
+                        <EntityJson showFormat />
                     </Tabs.Panel>
                 </Tabs>
             </EntityDetailsRoot>

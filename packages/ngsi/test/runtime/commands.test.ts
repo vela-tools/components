@@ -28,6 +28,52 @@ beforeEach(() => {
     commands = createCommands(store, queryClient, BROKER, adapters);
 });
 
+describe("setSysAttrs", () => {
+    it("switches the flag and leaves the store alone when it doesn't change", () => {
+        expect(store.getState().sysAttrs).toBe(false);
+        expect(commands.setSysAttrs(true)).toEqual({ ok: true });
+        expect(store.getState().sysAttrs).toBe(true);
+        const before = store.getState();
+        commands.setSysAttrs(true);
+        expect(store.getState()).toBe(before);
+    });
+
+    it("still checks attributes against an entity that was read with sysAttrs", async () => {
+        await queryClient.fetchQuery({
+            queryKey: ngsiKeys.entity(BROKER, CAMERA_ID, { sysAttrs: true }),
+            queryFn: () => adapters.entities.getEntity(CAMERA_ID),
+        });
+        commands.selectEntity(CAMERA_ID);
+        expect(commands.selectAttribute("nope")).toEqual({ ok: false, reason: "attribute-not-on-entity" });
+        expect(commands.selectAttribute("status")).toEqual({ ok: true });
+    });
+
+    it("doesn't check attributes against a concise or simplified copy", async () => {
+        queryClient.setQueryData(ngsiKeys.entity(BROKER, CAMERA_ID, { format: "simplified" }), {
+            id: CAMERA_ID,
+            type: "Camera",
+        });
+        commands.selectEntity(CAMERA_ID);
+        expect(commands.selectAttribute("status")).toEqual({ ok: true });
+    });
+});
+
+describe("ngsiKeys", () => {
+    it("adds read options to entity keys only when they change the request", () => {
+        expect(ngsiKeys.entity(BROKER, CAMERA_ID, { sysAttrs: false, format: "normalized" })).toEqual(
+            ngsiKeys.entity(BROKER, CAMERA_ID),
+        );
+        expect(ngsiKeys.entity(BROKER, CAMERA_ID, { sysAttrs: true, lang: "sl" })).toEqual([
+            ...ngsiKeys.entity(BROKER, CAMERA_ID),
+            { sysAttrs: true, lang: "sl" },
+        ]);
+        expect(ngsiKeys.entities(BROKER, {}, { sysAttrs: true })).toEqual([
+            ...ngsiKeys.entities(BROKER, {}),
+            { sysAttrs: true },
+        ]);
+    });
+});
+
 describe("selectTypes", () => {
     it("accepts any types while the type list is still loading", () => {
         expect(commands.selectTypes([{ type: "Nope" }])).toEqual({ ok: true });

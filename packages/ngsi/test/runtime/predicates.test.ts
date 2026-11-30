@@ -23,7 +23,7 @@ import {
 } from "../../src/runtime/predicates";
 import type { SelectionState } from "../../src/runtime/store";
 
-const unselected: SelectionState = { types: [], entityId: null, attribute: null, query: {} };
+const unselected: SelectionState = { types: [], entityId: null, attribute: null, query: {}, sysAttrs: false };
 
 const known: EntityTypeInfo[] = [
     { type: fixtureTypes.Camera, attributes: [] },

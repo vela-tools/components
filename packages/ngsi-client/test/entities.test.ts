@@ -339,6 +339,18 @@ describe("queryEntities", () => {
         expect(lastUrl(fetch).searchParams.has("type")).toBe(false);
     });
 
+    it("adds sysAttrs to the options typed in text mode", async () => {
+        const { src, fetch } = source({ "GET /entities": sensors });
+        await src.queryEntities({ types: [{ type: SENSOR }] }, { sysAttrs: true });
+        expect(lastUrl(fetch).searchParams.get("options")).toBe("sysAttrs");
+        await src.queryEntities({ types: [{ type: SENSOR }], extra: { options: "audit" } }, { sysAttrs: true });
+        expect(lastUrl(fetch).searchParams.get("options")).toBe("audit,sysAttrs");
+        await src.queryEntities({ types: [{ type: SENSOR }], extra: { options: "sysAttrs" } }, { sysAttrs: true });
+        expect(lastUrl(fetch).searchParams.get("options")).toBe("sysAttrs");
+        await src.queryEntities({ types: [{ type: SENSOR }] }, { sysAttrs: false });
+        expect(lastUrl(fetch).searchParams.has("options")).toBe(false);
+    });
+
     it("leaves total undefined when the broker sends no count", async () => {
         const { src } = source({ "GET /entities": sensors });
         expect((await src.queryEntities({ types: [{ type: SENSOR }] })).total).toBeUndefined();
@@ -372,6 +384,25 @@ describe("getEntity", () => {
         await expect(down.src.getEntity("urn:x")).rejects.toMatchObject({ status: 503 });
         const bad = source({ "GET /entities/urn:x": { status: 200, headers: {}, body: { id: "urn:x" } } });
         await expect(bad.src.getEntity("urn:x")).rejects.toBeInstanceOf(NgsiValidationError);
+    });
+
+    it("sends sysAttrs, lang and a format other than normalized", async () => {
+        const { src, fetch } = source({ [`GET /entities/${byId.body.id}`]: byId });
+        await src.getEntity(byId.body.id);
+        expect([...lastUrl(fetch).searchParams]).toEqual([]);
+        await src.getEntity(byId.body.id, { sysAttrs: true, lang: "sl", format: "normalized" });
+        expect(Object.fromEntries(lastUrl(fetch).searchParams)).toEqual({ options: "sysAttrs", lang: "sl" });
+        await src.getEntity(byId.body.id, { format: "concise" });
+        expect(Object.fromEntries(lastUrl(fetch).searchParams)).toEqual({ format: "concise" });
+    });
+
+    it("returns a concise or simplified entity without checking its attributes", async () => {
+        const simplified = { id: "urn:x", type: "T", temperature: 21.5, title: { en: "River" } };
+        const { src } = source({ "GET /entities/urn:x": { status: 200, headers: {}, body: simplified } });
+        expect(await src.getEntity("urn:x", { format: "simplified" })).toMatchObject(simplified);
+        await expect(src.getEntity("urn:x")).rejects.toBeInstanceOf(NgsiValidationError);
+        const noId = source({ "GET /entities/urn:x": { status: 200, headers: {}, body: { temperature: 1 } } });
+        await expect(noId.src.getEntity("urn:x", { format: "concise" })).rejects.toBeInstanceOf(NgsiValidationError);
     });
 
     it("passes the abort signal to fetch", async () => {

@@ -123,6 +123,7 @@ function parseCount(params: Map<string, string>, key: "limit" | "offset", query:
 }
 
 const OR_ONLY_TYPES = /^[^();]*$/;
+const NOT_NORMALIZED_OPTIONS = new Set(["keyValues", "concise", "simplified"]);
 
 export function parseNgsiQuery(query: string, knownTypes: EntityTypeRef[] = []): EntityQuery {
     const params = new Map<string, string>();
@@ -131,6 +132,19 @@ export function parseNgsiQuery(query: string, knownTypes: EntityTypeRef[] = []):
         const at = part.indexOf("=");
         params.set((at < 0 ? part : part.slice(0, at)).trim(), decode(at < 0 ? "" : part.slice(at + 1)));
     }
+
+    const format = params.get("format")?.trim();
+    if (format && format !== "normalized")
+        throw new QueryParseError(
+            `"format=${format}" can't be used here: entities are always read as normalized.`,
+            query,
+        );
+    const notNormalized = listOf(params.get("options") ?? "").find((o) => NOT_NORMALIZED_OPTIONS.has(o));
+    if (notNormalized)
+        throw new QueryParseError(
+            `"options=${notNormalized}" can't be used here: entities are always read as normalized.`,
+            query,
+        );
 
     const result: EntityQuery = {};
     const extra: Record<string, string> = {};

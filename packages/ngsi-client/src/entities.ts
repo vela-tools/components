@@ -1,4 +1,5 @@
 import type { EntityQuery, EntitySource, EntityTypeInfo, NgsiLdAttribute, NgsiLdEntity } from "@vela-tools/ngsi";
+import { z } from "zod";
 import { brokerQuery, hasEntitySelector, toNgsiParams } from "@vela-tools/ngsi/query";
 import type { NgsiLdClientConfig } from "./config";
 import { NgsiClientError, type Http } from "./http";
@@ -22,6 +23,20 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
     };
     await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
     return results;
+}
+
+const otherFormatSchema = z.looseObject({ id: z.string().min(1), type: z.string().min(1) });
+
+function withSysAttrs(params: Record<string, string>, sysAttrs: boolean | undefined): Record<string, string> {
+    if (!sysAttrs) return params;
+    const options = new Set(
+        (params.options ?? "")
+            .split(",")
+            .map((o) => o.trim())
+            .filter(Boolean),
+    );
+    options.add("sysAttrs");
+    return { ...params, options: [...options].join(",") };
 }
 
 export class NgsiValidationError extends Error {
@@ -128,7 +143,7 @@ export function createEntitySource(http: Http, config: NgsiLdClientConfig): Enti
             }
             const { body, headers } = await http.request("GET", "/entities", {
                 signal: opts?.signal,
-                query: { ...params, count: "true" },
+                query: { ...withSysAttrs(params, opts?.sysAttrs), count: "true" },
             });
             const count = Number(headers.get("ngsild-results-count"));
             return {
@@ -138,8 +153,25 @@ export function createEntitySource(http: Http, config: NgsiLdClientConfig): Enti
         },
 
         async getEntity(id, opts) {
+            const format = opts?.format && opts.format !== "normalized" ? opts.format : undefined;
             try {
-                const { body, headers } = await getBySegment("/entities", id, { signal: opts?.signal });
+                const { body, headers } = await getBySegment("/entities", id, {
+                    signal: opts?.signal,
+                    query: {
+                        ...(opts?.sysAttrs && { options: "sysAttrs" }),
+                        ...(opts?.lang && { lang: opts.lang }),
+                        ...(format && { format }),
+                    },
+                });
+                if (format) {
+                    const r = otherFormatSchema.safeParse(body);
+                    if (!r.success)
+                        throw new NgsiValidationError(
+                            `Entity ${id} from the broker can't be read: ${reasonOf(r.error)}`,
+                            body,
+                        );
+                    return { ...r.data, "@context": contextOf(headers) };
+                }
                 const r = entitySchema.safeParse(body);
                 if (!r.success) {
                     config.onInvalid?.({ kind: "entity", value: body, reason: reasonOf(r.error) });

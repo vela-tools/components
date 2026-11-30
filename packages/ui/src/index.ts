@@ -20,6 +20,7 @@ export type {
     EntityTableColumnChooserProps,
     EntityTableFiltersToggleProps,
     EntityTablePartProps,
+    EntityTableSysAttrsToggleProps,
     EntityTableToolbarProps,
 } from "./primitives/EntityTable";
 export { EntityDetailsTable, EntityDetailsProvider, useEntityDetailsContext } from "./primitives/EntityDetails";

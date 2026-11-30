@@ -118,6 +118,24 @@ describe("parseNgsiQuery", () => {
         });
     });
 
+    it.each([
+        ["format=keyValues", '"format=keyValues"'],
+        ["format=concise", '"format=concise"'],
+        ["format=simplified", '"format=simplified"'],
+        ["options=keyValues", '"options=keyValues"'],
+        ["options=sysAttrs,concise", '"options=concise"'],
+    ])("rejects %s, since entities are always read as normalized", (text, named) => {
+        expect(() => parseNgsiQuery(`type=A&${text}`)).toThrow(QueryParseError);
+        expect(() => parseNgsiQuery(`type=A&${text}`)).toThrow(named);
+    });
+
+    it("accepts format=normalized", () => {
+        expect(parseNgsiQuery("type=A&format=normalized")).toEqual({
+            types: [{ type: "A" }],
+            extra: { format: "normalized" },
+        });
+    });
+
     it("keeps a type expression with AND groups as typed", () => {
         expect(parseNgsiQuery("type=(A;B),C")).toEqual({ extra: { type: "(A;B),C" } });
     });

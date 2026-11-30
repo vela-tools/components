@@ -133,6 +133,28 @@ describe("EntityTableRoot", () => {
         expect(contract().columns).toEqual(["id", "status"]);
     });
 
+    it("asks for system attributes when the toolbar toggle is on, and keeps the flag in the store", async () => {
+        const { adapters } = renderWithNgsi(
+            <>
+                <SelectionProbe />
+                <Table>
+                    <EntityTable.Toolbar />
+                </Table>
+            </>,
+        );
+        const queryEntities = vi.spyOn(adapters.entities, "queryEntities");
+        await waitFor(() => expect(contract().sysAttrs).toBe(false));
+        fireEvent.click(screen.getByRole("button", { name: "System attrs" }));
+        expect(selection().sysAttrs).toBe(true);
+        await waitFor(() => expect(contract().sysAttrs).toBe(true));
+        await waitFor(() =>
+            expect(queryEntities).toHaveBeenLastCalledWith(
+                expect.anything(),
+                expect.objectContaining({ sysAttrs: true }),
+            ),
+        );
+    });
+
     it("passes typeColors through, or generates them per listed type", async () => {
         const { unmount } = renderWithNgsi(<Table typeColors={{ Camera: "#ff0000" }} />);
         await waitFor(() => expect(ids().length).toBeGreaterThan(0));

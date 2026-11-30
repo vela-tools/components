@@ -12,10 +12,17 @@ import type {
 
 export type AdapterOptions = { signal?: AbortSignal };
 
+export type EntityFormat = "normalized" | "concise" | "simplified";
+
+export type EntityReadOptions = { sysAttrs?: boolean; lang?: string; format?: EntityFormat };
+
 export interface EntitySource {
     listTypes(opts?: AdapterOptions): Promise<EntityTypeInfo[]>;
-    queryEntities(query: EntityQuery, opts?: AdapterOptions): Promise<{ entities: NgsiLdEntity[]; total?: number }>;
-    getEntity(id: string, opts?: AdapterOptions): Promise<NgsiLdEntity | null>;
+    queryEntities(
+        query: EntityQuery,
+        opts?: AdapterOptions & Pick<EntityReadOptions, "sysAttrs">,
+    ): Promise<{ entities: NgsiLdEntity[]; total?: number }>;
+    getEntity(id: string, opts?: AdapterOptions & EntityReadOptions): Promise<NgsiLdEntity | null>;
 }
 
 export interface SubscriptionStore {
