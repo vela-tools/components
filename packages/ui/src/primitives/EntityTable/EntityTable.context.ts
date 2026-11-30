@@ -11,6 +11,8 @@ export type EntityTableContextValue = {
     select: (id: string | null) => void;
     showFilters: boolean;
     setShowFilters?: (show: boolean) => void;
+    sysAttrs?: boolean;
+    setSysAttrs?: (on: boolean) => void;
     typeColors?: Record<string, string>;
     pageSize: number;
     page?: number;

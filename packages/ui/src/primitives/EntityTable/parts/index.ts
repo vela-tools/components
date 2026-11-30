@@ -3,6 +3,8 @@ export { Toolbar } from "./Toolbar";
 export type { EntityTableToolbarProps } from "./Toolbar";
 export { FiltersToggle } from "./FiltersToggle";
 export type { EntityTableFiltersToggleProps } from "./FiltersToggle";
+export { SysAttrsToggle } from "./SysAttrsToggle";
+export type { EntityTableSysAttrsToggleProps } from "./SysAttrsToggle";
 export { ColumnChooser } from "./ColumnChooser";
 export type { EntityTableColumnChooserProps } from "./ColumnChooser";
 export { Error } from "./Error";

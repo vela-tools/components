@@ -23,6 +23,25 @@ function Probe({ label, onValue }: { label: string; onValue?: (value: EntityDeta
 const entityOf = (label: string) => contracts[label].entity?.id ?? null;
 
 describe("EntityDetailsRoot", () => {
+    it("reads the entity with the query's lang and the sysAttrs flag", async () => {
+        const { adapters } = renderWithNgsi(
+            <>
+                <CommandsProbe />
+                <EntityDetailsRoot>
+                    <Probe label="details" />
+                </EntityDetailsRoot>
+            </>,
+        );
+        const getEntity = vi.spyOn(adapters.entities, "getEntity");
+        act(() => {
+            runtimeCommands().setQuery({ lang: "sl" });
+            runtimeCommands().setSysAttrs(true);
+            runtimeCommands().selectEntity(CA01);
+        });
+        await waitFor(() => expect(entityOf("details")).toBe(CA01));
+        expect(getEntity).toHaveBeenLastCalledWith(CA01, expect.objectContaining({ lang: "sl", sysAttrs: true }));
+    });
+
     it("follows the shared entity", async () => {
         renderWithNgsi(
             <>

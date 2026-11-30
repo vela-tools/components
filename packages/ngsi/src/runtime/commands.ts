@@ -1,5 +1,5 @@
 import { hashKey, type QueryClient } from "@tanstack/react-query";
-import type { NgsiAdapters, SubscriptionStore } from "../adapters";
+import type { EntityReadOptions, NgsiAdapters, SubscriptionStore } from "../adapters";
 import type {
     EntityQuery,
     EntityTypeInfo,
@@ -94,6 +94,7 @@ export type SelectAttributeOptions = { entityId?: string };
 export type NgsiCommands = {
     selectTypes(types: EntityTypeRef[]): CommandResult<SelectTypesRejection>;
     selectEntity(id: string | null): CommandResult;
+    setSysAttrs(on: boolean): CommandResult;
     selectAttribute(name: string | null, options?: SelectAttributeOptions): CommandResult<SelectAttributeRejection>;
     setQuery(query: EntityQuery): CommandResult<SetQueryRejection>;
     setGeoFilter(geo: GeoFilter | null): CommandResult<SetGeoFilterRejection>;
@@ -116,7 +117,10 @@ export function createCommands(
 ): NgsiCommands {
     const capabilities = capabilitiesOf(adapters);
 
-    const cachedEntity = (id: string) => queryClient.getQueryData<NgsiLdEntity | null>(ngsiKeys.entity(brokerId, id));
+    const cachedEntity = (id: string) =>
+        queryClient
+            .getQueriesData<NgsiLdEntity | null>({ queryKey: ngsiKeys.entity(brokerId, id) })
+            .find(([key, data]) => data !== undefined && !(key[4] as EntityReadOptions | undefined)?.format)?.[1];
 
     const withTypes = (s: SelectionState, types: EntityTypeRef[]): SelectionState => {
         const entity = s.entityId ? cachedEntity(s.entityId) : undefined;
@@ -230,6 +234,11 @@ export function createCommands(
 
         selectEntity(id) {
             store.setState((s) => (s.entityId === id ? s : { ...s, entityId: id, attribute: null }));
+            return { ok: true };
+        },
+
+        setSysAttrs(on) {
+            store.setState((s) => (s.sysAttrs === on ? s : { ...s, sysAttrs: on }));
             return { ok: true };
         },
 
