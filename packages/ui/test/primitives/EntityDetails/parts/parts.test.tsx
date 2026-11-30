@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { fakeEntityDetailsContext } from "../../../entityDetailsContext";
 import { renderPart } from "../../../renderPart";
@@ -29,6 +29,18 @@ describe("EntityDetails parts", () => {
     it("Grid marks stale details", () => {
         const { container } = renderPart(<Grid />, EntityDetailsProvider, fakeEntityDetailsContext({ stale: true }));
         expect(container.querySelector('[data-stale="true"]')).toBeTruthy();
+    });
+
+    it("Grid shows only the optional columns the rows use", async () => {
+        const entity = {
+            id: "urn:x",
+            type: "T",
+            temperature: { type: "Property", value: 21.5, unitCode: "CEL", accuracy: { type: "Property", value: 0.1 } },
+        };
+        const { container } = renderPart(<Grid />, EntityDetailsProvider, fakeEntityDetailsContext({ entity }));
+        await waitFor(() => expect(container.querySelectorAll(".tabulator-col-title").length).toBeGreaterThan(0));
+        const titles = [...container.querySelectorAll(".tabulator-col-title")].map((t) => t.textContent);
+        expect(titles).toEqual(["attribute", "type", "value", "unit"]);
     });
 
     it("Error shows the error", () => {
