@@ -51,6 +51,21 @@ describe("buildNgsiQuery", () => {
     });
 });
 
+describe("buildNgsiQuery with the newer members", () => {
+    it("writes them after the type, as typed by the user", () => {
+        expect(
+            buildNgsiQuery({
+                types: [{ type: "Building" }],
+                ids: ["urn:a"],
+                idPattern: ".*b00[1-3]",
+                q: "a>1|b>2",
+                pick: ["name"],
+                extra: { orderBy: "name" },
+            }),
+        ).toBe("type=Building&id=urn:a&idPattern=.*b00[1-3]&q=a>1|b>2&pick=name&orderBy=name");
+    });
+});
+
 describe("parseNgsiQuery", () => {
     it("reads back what buildNgsiQuery writes, keeping the known type refs", () => {
         const query = {

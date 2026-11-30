@@ -1,34 +1,16 @@
-import type { EntityQuery, EntityTypeRef, GeoFilter } from "../types";
+import type { EntityQuery, EntityTypeRef } from "../types";
+import { fullType, toNgsiParams } from "./params";
 
 export type QueryCondition = { property: string; operator: string; value: string };
 
-export type NgsiQueryInput = {
-    types?: EntityTypeRef[];
-    conditions?: QueryCondition[];
-    q?: string;
-    geo?: GeoFilter | null;
-    limit?: number;
-    offset?: number;
-};
+export type NgsiQueryInput = EntityQuery & { conditions?: QueryCondition[] };
 
-const fullType = (t: EntityTypeRef) => `${t.contextUri ?? ""}${t.type}`;
-
-export function buildNgsiQuery(input: NgsiQueryInput): string {
-    const parts: string[] = [];
-    if (input.types?.length) parts.push(`type=${input.types.map(fullType).join(",")}`);
-
-    const valid = (input.conditions ?? []).filter((c) => c.property && c.operator && c.value);
-    const q = [input.q, ...valid.map((c) => `${c.property}${c.operator}${c.value}`)].filter(Boolean).join(";");
-    if (q) parts.push(`q=${q}`);
-
-    if (input.geo) {
-        parts.push("geometry=Point");
-        parts.push(`coordinates=[${input.geo.lon},${input.geo.lat}]`);
-        parts.push(`georel=near;maxDistance==${Math.round(input.geo.radiusKm * 1000)}`);
-    }
-    if (input.limit !== undefined) parts.push(`limit=${input.limit}`);
-    if (input.offset !== undefined) parts.push(`offset=${input.offset}`);
-    return parts.join("&");
+export function buildNgsiQuery({ conditions, ...query }: NgsiQueryInput): string {
+    const valid = (conditions ?? []).filter((c) => c.property && c.operator && c.value);
+    const q = [query.q, ...valid.map((c) => `${c.property}${c.operator}${c.value}`)].filter(Boolean).join(";");
+    return Object.entries(toNgsiParams({ ...query, q: q || undefined }))
+        .map(([name, value]) => `${name}=${value}`)
+        .join("&");
 }
 
 export class QueryParseError extends Error {

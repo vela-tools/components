@@ -140,10 +140,19 @@ function payloadIssues(draft: Partial<SubscriptionDraft>): DraftIssue[] {
 
 const SUBSCRIPTION_QUERY: Record<keyof EntityQuery, boolean> = {
     types: true,
+    ids: false,
+    idPattern: false,
     q: true,
+    scopeQ: false,
     geo: true,
+    geoShape: false,
+    geoproperty: false,
+    pick: false,
+    omit: false,
+    lang: false,
     limit: false,
     offset: false,
+    extra: false,
 };
 
 export function subscriptionQueryIssue(query: EntityQuery): string | null {

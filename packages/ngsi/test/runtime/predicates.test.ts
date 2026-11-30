@@ -579,4 +579,21 @@ describe("subscriptionQueryIssue", () => {
     it("ignores members set to undefined", () => {
         expect(subscriptionQueryIssue({ q: "a==1", limit: undefined })).toBeNull();
     });
+
+    it("rejects the entity query members a subscription can't carry yet", () => {
+        expect(
+            subscriptionQueryIssue({
+                types: [fixtureTypes.Camera],
+                ids: ["urn:a"],
+                idPattern: "urn:.*",
+                scopeQ: "/a",
+                geoShape: { georel: "within", geometry: "Polygon", coordinates: [] },
+                geoproperty: "location",
+                pick: ["a"],
+                omit: ["b"],
+                lang: "sl",
+                extra: { orderBy: "a" },
+            }),
+        ).toBe("A subscription can't use ids, idPattern, scopeQ, geoShape, geoproperty, pick, omit, lang, extra.");
+    });
 });

@@ -1,4 +1,5 @@
-import type { EntityQuery, EntityTypeRef, GeoFilter, SavedQuery, SavedQueryStore } from "@vela-tools/ngsi";
+import type { EntityQuery, SavedQuery, SavedQueryStore } from "@vela-tools/ngsi";
+import { z } from "zod";
 import type { NgsiLdClientConfig } from "./config";
 import type { Http } from "./http";
 import { randomUuid } from "./ids";
@@ -19,48 +20,81 @@ function parseJson(text: unknown): unknown {
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 
-function asGeo(v: unknown): GeoFilter | undefined {
-    if (!isObject(v)) return undefined;
-    const { lat, lon, radiusKm, label } = v;
-    if (typeof lat !== "number" || typeof lon !== "number" || typeof radiusKm !== "number") return undefined;
-    return { lat, lon, radiusKm, ...(typeof label === "string" && { label }) };
+function withoutUndefined<T extends object>(value: T): T {
+    return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as T;
 }
 
-function asTypes(v: unknown): EntityTypeRef[] | undefined {
-    if (!Array.isArray(v)) return undefined;
-    const types = v.flatMap((t) =>
-        isObject(t) && typeof t.type === "string"
-            ? [{ type: t.type, ...(typeof t.contextUri === "string" && { contextUri: t.contextUri }) }]
-            : [],
-    );
-    return types.length ? types : undefined;
-}
+const typeRefSchema = z.object({ type: z.string(), contextUri: z.string().optional().catch(undefined) });
+
+const nonEmpty = <T>(items: T[]) => (items.length ? items : undefined);
+
+const lenient = <T extends z.ZodType>(schema: T) => schema.optional().catch(undefined);
+
+const text = lenient(z.string().min(1));
+
+const texts = lenient(z.array(z.string().min(1)).transform(nonEmpty));
+
+const count = lenient(z.number().int().min(0));
+
+const QUERY_SHAPE = {
+    types: lenient(
+        z.array(z.unknown()).transform((items) =>
+            nonEmpty(
+                items.flatMap((item) => {
+                    const r = typeRefSchema.safeParse(item);
+                    return r.success ? [withoutUndefined(r.data)] : [];
+                }),
+            ),
+        ),
+    ),
+    ids: texts,
+    idPattern: text,
+    q: text,
+    scopeQ: text,
+    geo: lenient(
+        z.object({
+            lat: z.number(),
+            lon: z.number(),
+            radiusKm: z.number(),
+            label: z.string().optional().catch(undefined),
+        }),
+    ),
+    geoShape: lenient(
+        z.object({
+            georel: z.string().min(1),
+            geometry: z.enum(["Point", "MultiPoint", "LineString", "MultiLineString", "Polygon", "MultiPolygon"]),
+            coordinates: z.array(z.unknown()),
+        }),
+    ),
+    geoproperty: text,
+    pick: texts,
+    omit: texts,
+    lang: text,
+    limit: count,
+    offset: count,
+    extra: lenient(z.record(z.string(), z.string())),
+} satisfies { [K in keyof EntityQuery]-?: z.ZodType<EntityQuery[K]> };
+
+const entityQuerySchema = z.object(QUERY_SHAPE).transform((query): EntityQuery => {
+    const { geo, ...rest } = query;
+    return withoutUndefined({ ...rest, ...(geo && { geo: withoutUndefined(geo) }) });
+});
 
 function asQuery(v: unknown): EntityQuery {
-    if (!isObject(v)) return {};
-    const query: EntityQuery = {};
-    const types = asTypes(v.types);
-    if (types) query.types = types;
-    if (typeof v.q === "string" && v.q) query.q = v.q;
-    const geo = asGeo(v.geo);
-    if (geo) query.geo = geo;
-    if (typeof v.limit === "number") query.limit = v.limit;
-    if (typeof v.offset === "number") query.offset = v.offset;
-    return query;
+    const r = entityQuerySchema.safeParse(v);
+    return r.success ? r.data : {};
 }
 
 function legacyQuery(e: Record<string, unknown>): EntityQuery {
-    const query: EntityQuery = {};
-    const types = asTypes(parseJson(propertyValue(e, "entityTypes")));
-    if (types) query.types = types;
     const q = str(propertyValue(e, "query"))
         ?.split("&")
         .find((p) => p.startsWith("q="))
         ?.slice(2);
-    if (q) query.q = q;
-    const geo = asGeo(parseJson(propertyValue(e, "geoFilter")));
-    if (geo) query.geo = geo;
-    return query;
+    return asQuery({
+        types: parseJson(propertyValue(e, "entityTypes")),
+        q,
+        geo: parseJson(propertyValue(e, "geoFilter")),
+    });
 }
 
 function toSavedQuery(e: Record<string, unknown> & { id: string }, systemCreatedAt: string | undefined): SavedQuery {

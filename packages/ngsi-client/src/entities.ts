@@ -1,8 +1,8 @@
 import type { EntityQuery, EntitySource, EntityTypeInfo, NgsiLdAttribute, NgsiLdEntity } from "@vela-tools/ngsi";
+import { brokerQuery, hasEntitySelector, toNgsiParams } from "@vela-tools/ngsi/query";
 import type { NgsiLdClientConfig } from "./config";
 import { NgsiClientError, type Http } from "./http";
-import { toGeoQuery } from "./geo";
-import { contextFromLink, fromTypeRef, toTypeRef } from "./iri";
+import { contextFromLink, toTypeRef } from "./iri";
 import { entitySchema, reasonOf, typeDetailsSchema, typeInfoSchema, typeListSchema } from "./schemas";
 import { createSegmentGetter } from "./segments";
 
@@ -121,21 +121,14 @@ export function createEntitySource(http: Http, config: NgsiLdClientConfig): Enti
         },
 
         async queryEntities(query: EntityQuery, opts) {
-            let types = query.types?.map(fromTypeRef);
-            if (!types?.length && !query.q && !query.geo) types = await typeNames(opts?.signal);
-            const geo = query.geo && toGeoQuery(query.geo);
+            const params = toNgsiParams(brokerQuery(query));
+            if (!hasEntitySelector(query)) {
+                const types = await typeNames(opts?.signal);
+                if (types.length) params.type = types.join(",");
+            }
             const { body, headers } = await http.request("GET", "/entities", {
                 signal: opts?.signal,
-                query: {
-                    type: types?.length ? types.join(",") : undefined,
-                    q: query.q,
-                    georel: geo?.georel,
-                    geometry: geo?.geometry,
-                    coordinates: geo ? JSON.stringify(geo.coordinates) : undefined,
-                    limit: query.limit,
-                    offset: query.offset,
-                    count: "true",
-                },
+                query: { ...params, count: "true" },
             });
             const count = Number(headers.get("ngsild-results-count"));
             return {
