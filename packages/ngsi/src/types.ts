@@ -7,29 +7,24 @@ export type NgsiLdEntity = {
     [attr: string]: unknown;
 };
 
-export type NgsiLdAttribute =
-    | {
-          type: "Property";
-          value: unknown;
-          observedAt?: string;
-          modifiedAt?: string;
-          createdAt?: string;
-          unitCode?: string;
-      }
-    | {
-          type: "GeoProperty";
-          value: GeoJSON;
-          observedAt?: string;
-          modifiedAt?: string;
-          createdAt?: string;
-      }
-    | {
-          type: "Relationship";
-          object: string | string[];
-          observedAt?: string;
-          modifiedAt?: string;
-          createdAt?: string;
-      };
+export type NgsiLdAttributeMeta = {
+    observedAt?: string;
+    modifiedAt?: string;
+    createdAt?: string;
+    datasetId?: string;
+};
+
+export type NgsiLdAttribute = NgsiLdAttributeMeta &
+    (
+        | { type: "Property"; value: unknown; unitCode?: string; lang?: string }
+        | { type: "GeoProperty"; value: GeoJSON }
+        | { type: "Relationship"; object: string | string[]; objectType?: unknown }
+        | { type: "LanguageProperty"; languageMap: Record<string, string | string[]> }
+        | { type: "VocabProperty"; vocab: string | string[] }
+        | { type: "ListProperty"; valueList: unknown[] }
+        | { type: "ListRelationship"; objectList: (string | { object: string })[] }
+        | { type: "JsonProperty"; json: unknown }
+    );
 
 export type EntityTypeRef = { type: string; contextUri?: string };
 

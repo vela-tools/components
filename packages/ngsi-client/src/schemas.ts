@@ -1,3 +1,4 @@
+import type { NgsiLdAttribute } from "@vela-tools/ngsi";
 import { z } from "zod";
 import { geoQuerySchema } from "./geo";
 
@@ -5,6 +6,7 @@ const temporal = {
     observedAt: z.string().optional(),
     createdAt: z.string().optional(),
     modifiedAt: z.string().optional(),
+    datasetId: z.string().optional(),
 };
 
 const position = z.array(z.number()).min(2);
@@ -17,31 +19,65 @@ const geometry = z.discriminatedUnion("type", [
     z.object({ type: z.literal("MultiPolygon"), coordinates: z.array(z.array(z.array(position))) }),
 ]);
 
-const KNOWN = ["Property", "GeoProperty", "Relationship"] as const;
+const stringOrList = z.union([z.string(), z.array(z.string())]);
 
 const property = z.looseObject({
     type: z.literal("Property"),
     value: z.unknown().refine((v) => v !== undefined, "Property without value"),
     ...temporal,
     unitCode: z.string().optional(),
+    lang: z.string().optional(),
 });
 const geoProperty = z.looseObject({ type: z.literal("GeoProperty"), value: geometry, ...temporal });
 const relationship = z.looseObject({
     type: z.literal("Relationship"),
-    object: z.union([z.string(), z.array(z.string())]),
+    object: stringOrList,
     objectType: z.unknown().optional(),
     ...temporal,
 });
-const otherAttribute = z.looseObject({ type: z.string().refine((t) => !(KNOWN as readonly string[]).includes(t)) });
+const languageProperty = z.looseObject({
+    type: z.literal("LanguageProperty"),
+    languageMap: z.record(z.string(), stringOrList),
+    ...temporal,
+});
+const vocabProperty = z.looseObject({ type: z.literal("VocabProperty"), vocab: stringOrList, ...temporal });
+const listProperty = z.looseObject({ type: z.literal("ListProperty"), valueList: z.array(z.unknown()), ...temporal });
+const listRelationship = z.looseObject({
+    type: z.literal("ListRelationship"),
+    objectList: z.array(z.union([z.string(), z.looseObject({ object: z.string() })])),
+    ...temporal,
+});
+const jsonProperty = z.looseObject({
+    type: z.literal("JsonProperty"),
+    json: z.unknown().refine((v) => v !== undefined, "JsonProperty without json"),
+    ...temporal,
+});
 
-const attribute = z.union([property, geoProperty, relationship, otherAttribute]);
+const BRANCHES: Record<NgsiLdAttribute["type"], z.ZodType> = {
+    Property: property,
+    GeoProperty: geoProperty,
+    Relationship: relationship,
+    LanguageProperty: languageProperty,
+    VocabProperty: vocabProperty,
+    ListProperty: listProperty,
+    ListRelationship: listRelationship,
+    JsonProperty: jsonProperty,
+};
+const KNOWN = new Set<string>(Object.keys(BRANCHES));
+const otherAttribute = z.looseObject({ type: z.string().refine((t) => !KNOWN.has(t)) });
+
+const attribute = z.union([...Object.values(BRANCHES), otherAttribute]);
 const attributeOrInstances = z.union([attribute, z.array(attribute).min(1)]);
 
+const ENTITY_MEMBERS = new Set(["id", "type", "@context", "scope"]);
+const SYSTEM_MEMBERS = new Set(["createdAt", "modifiedAt", "deletedAt"]);
+
 export const entitySchema = z
-    .looseObject({ id: z.string().min(1), type: z.string().min(1) })
+    .looseObject({ id: z.string().min(1), type: z.string().min(1), scope: stringOrList.optional() })
     .superRefine((entity, ctx) => {
         for (const [key, value] of Object.entries(entity)) {
-            if (key === "id" || key === "type" || key === "@context") continue;
+            if (ENTITY_MEMBERS.has(key)) continue;
+            if (SYSTEM_MEMBERS.has(key) && typeof value === "string") continue;
             const r = attributeOrInstances.safeParse(value);
             if (!r.success) ctx.addIssue({ code: "custom", path: [key], message: `invalid attribute "${key}"` });
         }
