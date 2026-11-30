@@ -120,12 +120,14 @@ export type {
     QueryBuilderConditionsProps,
     QueryBuilderPartProps,
 } from "./primitives/QueryBuilder";
-export { newQueryCondition, DEFAULT_QUERY_OPERATORS } from "./primitives/QueryBuilder";
+export { newQueryCondition, DEFAULT_QUERY_OPERATORS, QUERY_EXISTS_OPERATOR } from "./primitives/QueryBuilder";
 export type {
     QueryBuilderType,
     QueryBuilderCondition,
     QueryBuilderGeo,
     QueryBuilderDraft,
+    QueryBuilderEntityIds,
+    QueryBuilderAttributes,
     QueryBuilderSavedItem,
     QueryBuilderOperator,
 } from "./primitives/QueryBuilder";

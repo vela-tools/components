@@ -66,6 +66,28 @@
     padding: 8px 12px;
 }
 
+.section {
+    padding: 8px 12px;
+    border-top: 1px solid var(--vela-color-border);
+    flex-shrink: 0;
+}
+
+.segmented {
+    background: var(--vela-color-bg3);
+}
+
+.segmented label {
+    font-size: 10px;
+    padding: 1px 8px;
+}
+
+.tagsInput {
+    background: var(--vela-color-bg3);
+    border: 1px solid var(--vela-color-border);
+    font-size: 11px;
+    min-height: 26px;
+}
+
 .conditionRows {
     max-height: 90px;
     overflow-y: auto;

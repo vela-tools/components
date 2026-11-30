@@ -5,10 +5,14 @@ import type {
     QueryBuilderType,
 } from "./QueryBuilder.types";
 
-export const DEFAULT_OPERATORS: QueryBuilderOperator[] = [">", ">=", "<", "<=", "==", "!=", "~="].map((op) => ({
-    value: op,
-    label: op,
-}));
+export const EXISTS_OPERATOR = "exists";
+
+export const DEFAULT_OPERATORS: QueryBuilderOperator[] = [
+    ...[">", ">=", "<", "<=", "==", "!=", "~="].map((op) => ({ value: op, label: op })),
+    { value: EXISTS_OPERATOR, label: "exists" },
+];
+
+export const needsValue = (operator: string) => operator !== EXISTS_OPERATOR;
 
 let nextConditionId = 0;
 
@@ -38,13 +42,22 @@ export function selectedProperties(types: QueryBuilderType[], typeKeys: string[]
     return [...new Set(types.filter((t) => typeKeys.includes(t.key)).flatMap((t) => t.properties))];
 }
 
+export function selectedAttributes(types: QueryBuilderType[], typeKeys: string[]): string[] {
+    const selected = types.filter((t) => typeKeys.includes(t.key));
+    return [...new Set(selected.flatMap((t) => t.attributes ?? t.properties))].sort();
+}
+
 export function updateCondition(
     conditions: QueryBuilderCondition[],
     id: string,
     field: keyof Omit<QueryBuilderCondition, "id">,
     value: string,
 ): QueryBuilderCondition[] {
-    return conditions.map((c) => (c.id === id ? { ...c, [field]: value } : c));
+    return conditions.map((c) => {
+        if (c.id !== id) return c;
+        const next = { ...c, [field]: value };
+        return field === "operator" && !needsValue(value) ? { ...next, value: "" } : next;
+    });
 }
 
 export function removeCondition(conditions: QueryBuilderCondition[], id: string): QueryBuilderCondition[] {

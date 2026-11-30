@@ -1,5 +1,7 @@
 export { EntityTypes } from "./EntityTypes";
+export { EntityIds } from "./EntityIds";
 export { Conditions } from "./Conditions";
+export { Attributes } from "./Attributes";
 export type { QueryBuilderConditionsProps } from "./Conditions";
 export { Preview } from "./Preview";
 export { Actions } from "./Actions";

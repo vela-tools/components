@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { QueryBuilderType } from "../../../src/primitives/QueryBuilder/QueryBuilder.types";
 import {
+    DEFAULT_OPERATORS,
+    EXISTS_OPERATOR,
+    needsValue,
     allTypesSelected,
     filterTypes,
     geoFromInputs,
@@ -8,6 +11,7 @@ import {
     newQueryCondition,
     removeCondition,
     sameGeo,
+    selectedAttributes,
     selectedProperties,
     toggleTypeKey,
     totalCount,
@@ -85,6 +89,44 @@ describe("selectedProperties", () => {
 
     it("is empty without a selection", () => {
         expect(selectedProperties(types, [])).toEqual([]);
+    });
+});
+
+describe("selectedAttributes", () => {
+    it("joins every attribute of the selected types, sorted, falling back to the properties", () => {
+        const withAttributes: QueryBuilderType[] = [
+            { key: "a", label: "A", properties: ["level"], attributes: ["level", "location", "owner"] },
+            { key: "b", label: "B", properties: ["name", "level"] },
+            { key: "c", label: "C", properties: ["skip"] },
+        ];
+        expect(selectedAttributes(withAttributes, ["a", "b"])).toEqual(["level", "location", "name", "owner"]);
+        expect(selectedAttributes(withAttributes, [])).toEqual([]);
+    });
+});
+
+describe("exists operator", () => {
+    it("is offered after the comparisons and needs no value", () => {
+        expect(DEFAULT_OPERATORS.map((o) => o.value)).toEqual([
+            ">",
+            ">=",
+            "<",
+            "<=",
+            "==",
+            "!=",
+            "~=",
+            EXISTS_OPERATOR,
+        ]);
+        expect(needsValue(EXISTS_OPERATOR)).toBe(false);
+        expect(needsValue(">")).toBe(true);
+    });
+
+    it("clears the value when a row switches to exists", () => {
+        const row = newQueryCondition({ property: "level", operator: ">", value: "3" });
+        expect(updateCondition([row], row.id, "operator", EXISTS_OPERATOR)[0]).toMatchObject({
+            operator: EXISTS_OPERATOR,
+            value: "",
+        });
+        expect(updateCondition([row], row.id, "operator", "<")[0]).toMatchObject({ operator: "<", value: "3" });
     });
 });
 

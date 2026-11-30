@@ -1,12 +1,20 @@
 import {
     generateTypeColors,
     newQueryCondition,
-    type QueryBuilderCondition,
+    type QueryBuilderAttributes,
     type QueryBuilderDraft,
+    type QueryBuilderEntityIds,
     type QueryBuilderSavedItem,
     type QueryBuilderType,
 } from "@vela-tools/ui";
-import { buildNgsiQuery, parseConditions, parseNgsiQuery, QueryParseError } from "../../query/ngsiQuery";
+import {
+    buildNgsiQuery,
+    conditionText,
+    isCompleteCondition,
+    parseConditions,
+    parseNgsiQuery,
+    QueryParseError,
+} from "../../query/ngsiQuery";
 import type { EntityQuery, EntityTypeInfo, EntityTypeRef, SavedQuery } from "../../types";
 
 const SEPARATOR = "|";
@@ -28,6 +36,7 @@ export function toBuilderTypes(infos: EntityTypeInfo[]): QueryBuilderType[] {
         count: info.count,
         color: colors[info.type.type],
         properties: info.attributes.filter((a) => a.kind === "Property").map((a) => a.name),
+        attributes: info.attributes.map((a) => a.name),
     }));
 }
 
@@ -37,26 +46,39 @@ export function emptyDraft(): QueryBuilderDraft {
 
 export type DraftResult = { ok: true; query: EntityQuery } | { ok: false; error: string };
 
-const isComplete = (c: QueryBuilderCondition) => !!(c.property && c.operator && c.value);
-
 export function conditionProperties(draft: QueryBuilderDraft): string[] {
     if (draft.mode !== "builder") return [];
-    return [...new Set(draft.conditions.filter(isComplete).map((c) => c.property))];
+    return [...new Set(draft.conditions.filter(isCompleteCondition).map((c) => c.property))];
 }
 
 export function clearConditions(draft: QueryBuilderDraft): QueryBuilderDraft {
     return { ...draft, conditions: [newQueryCondition()] };
 }
 
+function entityIdsQuery(entityIds: QueryBuilderEntityIds | undefined): Pick<EntityQuery, "ids" | "idPattern"> {
+    if (!entityIds) return {};
+    if (entityIds.mode === "pattern") {
+        const idPattern = entityIds.value.trim();
+        return idPattern ? { idPattern } : {};
+    }
+    const ids = entityIds.value.split(/[\s,]+/).filter(Boolean);
+    return ids.length ? { ids } : {};
+}
+
+function attributesQuery(attributes: QueryBuilderAttributes | undefined): Pick<EntityQuery, "pick" | "omit"> {
+    const names = attributes?.names.map((n) => n.trim()).filter(Boolean) ?? [];
+    if (!attributes || !names.length) return {};
+    return attributes.mode === "pick" ? { pick: names } : { omit: names };
+}
+
 function builderQuery(draft: QueryBuilderDraft): EntityQuery {
     const query: EntityQuery = {};
     if (draft.typeKeys.length) query.types = draft.typeKeys.map(refFromKey);
-    const q = draft.conditions
-        .filter(isComplete)
-        .map((c) => `${c.property}${c.operator}${c.value}`)
-        .join(";");
+    Object.assign(query, entityIdsQuery(draft.entityIds));
+    const q = draft.conditions.filter(isCompleteCondition).map(conditionText).join(";");
     if (q) query.q = q;
     if (draft.geo) query.geo = { ...draft.geo };
+    Object.assign(query, attributesQuery(draft.attributes));
     return query;
 }
 
@@ -72,21 +94,20 @@ export function draftToQuery(draft: QueryBuilderDraft, knownTypes: EntityTypeRef
 
 export function previewOf(draft: QueryBuilderDraft): string {
     if (draft.mode === "text") return draft.text;
-    const query = builderQuery(draft);
-    return buildNgsiQuery({ types: query.types, q: query.q, geo: query.geo });
+    return buildNgsiQuery(builderQuery(draft));
 }
 
 const IN_BUILDER: Record<keyof EntityQuery, boolean> = {
     types: true,
-    ids: false,
-    idPattern: false,
+    ids: true,
+    idPattern: true,
     q: true,
     scopeQ: false,
     geo: true,
     geoShape: false,
     geoproperty: false,
-    pick: false,
-    omit: false,
+    pick: true,
+    omit: true,
     lang: false,
     limit: false,
     offset: false,
@@ -94,19 +115,32 @@ const IN_BUILDER: Record<keyof EntityQuery, boolean> = {
 };
 
 const onlyBuilderMembers = (query: EntityQuery) =>
-    (Object.keys(query) as (keyof EntityQuery)[]).every((key) => query[key] === undefined || IN_BUILDER[key]);
+    (Object.keys(query) as (keyof EntityQuery)[]).every((key) => query[key] === undefined || IN_BUILDER[key]) &&
+    !(query.ids && query.idPattern) &&
+    !(query.pick && query.omit);
+
+function entityIdsDraft({ ids, idPattern }: EntityQuery): Pick<QueryBuilderDraft, "entityIds"> {
+    if (ids?.length) return { entityIds: { mode: "ids", value: ids.join(", ") } };
+    return idPattern ? { entityIds: { mode: "pattern", value: idPattern } } : {};
+}
+
+function attributesDraft({ pick, omit }: EntityQuery): Pick<QueryBuilderDraft, "attributes"> {
+    if (pick?.length) return { attributes: { mode: "pick", names: [...pick] } };
+    return omit?.length ? { attributes: { mode: "omit", names: [...omit] } } : {};
+}
 
 export function queryToDraft(query: EntityQuery): QueryBuilderDraft {
     const typeKeys = (query.types ?? []).map(typeKey);
     const geo = query.geo ? { ...query.geo } : null;
     const rows = query.q ? parseConditions(query.q) : [];
-    const rebuilt = rows.map((r) => `${r.property}${r.operator}${r.value}`).join(";");
+    const rebuilt = rows.map(conditionText).join(";");
     const fitsRows = !query.q || (!/[|()]/.test(query.q) && rebuilt === query.q.trim());
     const fitsBuilder = fitsRows && onlyBuilderMembers(query);
     const conditions = rows.length ? rows.map((r) => newQueryCondition(r)) : [newQueryCondition()];
+    const members = { ...entityIdsDraft(query), ...attributesDraft(query) };
 
-    if (fitsBuilder) return { typeKeys, mode: "builder", conditions, text: "", geo };
-    return { typeKeys, mode: "text", conditions, text: buildNgsiQuery(query), geo };
+    if (fitsBuilder) return { typeKeys, mode: "builder", conditions, text: "", geo, ...members };
+    return { typeKeys, mode: "text", conditions, text: buildNgsiQuery(query), geo, ...members };
 }
 
 export function followActiveQuery(draft: QueryBuilderDraft, active: EntityQuery): QueryBuilderDraft {

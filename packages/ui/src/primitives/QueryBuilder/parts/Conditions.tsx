@@ -3,7 +3,13 @@ import clsx from "clsx";
 import { ActionIcon, Box, Button, Group, Select, Stack, Text, TextInput, Textarea } from "@mantine/core";
 import { PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import type { QueryBuilderDraft } from "../QueryBuilder.types";
-import { newQueryCondition, removeCondition, selectedProperties, updateCondition } from "../queryBuilder.utils";
+import {
+    needsValue,
+    newQueryCondition,
+    removeCondition,
+    selectedProperties,
+    updateCondition,
+} from "../queryBuilder.utils";
 import { useQueryBuilderContext } from "../QueryBuilder.context";
 import classes from "./QueryBuilder.module.css";
 import type { PartProps } from "./types";
@@ -111,9 +117,10 @@ export function Conditions({ className, style, children }: QueryBuilderCondition
                                                 styles={{ input: { paddingLeft: 6 } }}
                                             />
                                             <TextInput
-                                                placeholder="Value"
+                                                placeholder={needsValue(condition.operator) ? "Value" : undefined}
                                                 aria-label="Value"
                                                 size="xs"
+                                                disabled={!needsValue(condition.operator)}
                                                 value={condition.value}
                                                 onChange={(e) =>
                                                     setConditions(
