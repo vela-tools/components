@@ -91,6 +91,69 @@ describe("savedQueries.list", () => {
         expect(onInvalid).toHaveBeenCalledWith(expect.objectContaining({ kind: "savedQuery" }));
     });
 
+    it("keeps every query member through save and read", async () => {
+        const full = {
+            ...query,
+            ids: ["urn:a"],
+            idPattern: "urn:.*",
+            scopeQ: "/Ljubljana/#",
+            geoShape: {
+                georel: "within",
+                geometry: "Polygon",
+                coordinates: [
+                    [
+                        [1, 2],
+                        [3, 4],
+                        [1, 2],
+                    ],
+                ],
+            },
+            geoproperty: "location",
+            pick: ["name"],
+            omit: ["location"],
+            lang: "sl",
+            limit: 20,
+            offset: 40,
+            extra: { orderBy: "name" },
+        };
+        const { s } = store({
+            "GET /entities": ok([
+                {
+                    id: "urn:f",
+                    type: "SavedQuery",
+                    name: { type: "Property", value: "Full" },
+                    entityQuery: { type: "Property", value: JSON.stringify(full) },
+                },
+            ]),
+        });
+        expect((await s.list())[0].query).toStrictEqual(full);
+    });
+
+    it("drops each malformed member on its own and keeps the rest", async () => {
+        const stored = {
+            types: [{ type: "A" }, { name: "no type" }, { type: "B", contextUri: 7 }],
+            ids: "urn:a",
+            q: "",
+            geo: { lat: "46", lon: 14, radiusKm: 1 },
+            geoShape: { georel: "within", geometry: "GeometryCollection", coordinates: [] },
+            pick: ["name"],
+            limit: -1,
+            offset: 1.5,
+            extra: { orderBy: 1 },
+            unknown: "x",
+        };
+        const { s } = store({
+            "GET /entities": ok([
+                {
+                    id: "urn:m",
+                    type: "SavedQuery",
+                    entityQuery: { type: "Property", value: JSON.stringify(stored) },
+                },
+            ]),
+        });
+        expect((await s.list())[0].query).toStrictEqual({ types: [{ type: "A" }, { type: "B" }], pick: ["name"] });
+    });
+
     it("reads every page", async () => {
         const entity = (i: number) => ({ id: `urn:${i}`, type: "SavedQuery" });
         const { s } = store({

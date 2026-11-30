@@ -135,5 +135,13 @@ export type {
     EntityJsonProps,
 } from "./composites";
 
-export { buildNgsiQuery, parseNgsiQuery, parseConditions, QueryParseError } from "./query";
+export {
+    buildNgsiQuery,
+    parseNgsiQuery,
+    parseConditions,
+    QueryParseError,
+    toNgsiParams,
+    brokerQuery,
+    hasEntitySelector,
+} from "./query";
 export type { NgsiQueryInput, QueryCondition } from "./query";

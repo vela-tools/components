@@ -46,12 +46,29 @@ export type GeoFilter = {
     radiusKm: number;
 };
 
+export type GeoShapeGeometry = "Point" | "MultiPoint" | "LineString" | "MultiLineString" | "Polygon" | "MultiPolygon";
+
+export type GeoShape = {
+    georel: string;
+    geometry: GeoShapeGeometry;
+    coordinates: unknown;
+};
+
 export type EntityQuery = {
     types?: EntityTypeRef[];
+    ids?: string[];
+    idPattern?: string;
     q?: string;
+    scopeQ?: string;
     geo?: GeoFilter;
+    geoShape?: GeoShape;
+    geoproperty?: string;
+    pick?: string[];
+    omit?: string[];
+    lang?: string;
     limit?: number;
     offset?: number;
+    extra?: Record<string, string>;
 };
 
 export type NotificationTrigger =

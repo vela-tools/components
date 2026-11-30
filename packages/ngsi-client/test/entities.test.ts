@@ -269,6 +269,70 @@ describe("queryEntities", () => {
         expect(lastUrl(fetch).searchParams.get("type")).toBe(types.body.typeList.join(","));
     });
 
+    it("sends the newer members as NGSI-LD parameters", async () => {
+        const { src, fetch } = source({ "GET /entities": sensors });
+        await src.queryEntities({
+            types: [{ type: SENSOR }],
+            ids: ["urn:a", "urn:b"],
+            idPattern: "urn:.*",
+            scopeQ: "/Ljubljana/#",
+            geoShape: {
+                georel: "within",
+                geometry: "Polygon",
+                coordinates: [
+                    [
+                        [1, 2],
+                        [3, 4],
+                        [1, 2],
+                    ],
+                ],
+            },
+            geoproperty: "observationSpace",
+            omit: ["location"],
+            lang: "sl",
+            extra: { orderBy: "name" },
+        });
+        const p = lastUrl(fetch).searchParams;
+        expect(Object.fromEntries(p)).toEqual({
+            type: SENSOR,
+            id: "urn:a,urn:b",
+            idPattern: "urn:.*",
+            scopeQ: "/Ljubljana/#",
+            geometry: "Polygon",
+            coordinates: "[[[1,2],[3,4],[1,2]]]",
+            georel: "within",
+            geoproperty: "observationSpace",
+            omit: "location",
+            lang: "sl",
+            orderBy: "name",
+            count: "true",
+        });
+    });
+
+    it("wraps a top-level OR in q and always picks id and type", async () => {
+        const { src, fetch } = source({ "GET /entities": sensors });
+        await src.queryEntities({ types: [{ type: SENSOR }], q: 'a=="x"|b>2', pick: ["name"] });
+        const p = lastUrl(fetch).searchParams;
+        expect(p.get("q")).toBe('(a=="x"|b>2)');
+        expect(p.get("pick")).toBe("id,type,name");
+    });
+
+    it("queries every known type when only idPattern or scopeQ is set", async () => {
+        const { src, fetch } = source({ "GET /types": types, "GET /entities": sensors });
+        await src.queryEntities({ idPattern: "urn:.*" });
+        expect(lastUrl(fetch).searchParams.get("type")).toBe(types.body.typeList.join(","));
+        await src.queryEntities({ scopeQ: "/a" });
+        expect(lastUrl(fetch).searchParams.get("type")).toBe(types.body.typeList.join(","));
+    });
+
+    it("sends no type for ids or pick alone", async () => {
+        const { src, fetch } = source({ "GET /types": types, "GET /entities": sensors });
+        await src.queryEntities({ ids: ["urn:a"] });
+        expect(lastUrl(fetch).searchParams.has("type")).toBe(false);
+        await src.queryEntities({ pick: ["name"] });
+        expect(lastUrl(fetch).searchParams.has("type")).toBe(false);
+    });
+
     it("leaves total undefined when the broker sends no count", async () => {
         const { src } = source({ "GET /entities": sensors });
         expect((await src.queryEntities({ types: [{ type: SENSOR }] })).total).toBeUndefined();
