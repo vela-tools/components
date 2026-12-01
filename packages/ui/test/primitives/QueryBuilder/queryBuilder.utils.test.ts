@@ -8,11 +8,15 @@ import {
     filterTypes,
     geoFromInputs,
     geoLabel,
+    kindsOf,
     newQueryCondition,
+    operatorsFor,
     removeCondition,
     sameGeo,
+    selectedAttributeKinds,
     selectedAttributes,
     selectedProperties,
+    setConditionProperty,
     toggleTypeKey,
     totalCount,
     updateCondition,
@@ -127,6 +131,116 @@ describe("exists operator", () => {
             value: "",
         });
         expect(updateCondition([row], row.id, "operator", "<")[0]).toMatchObject({ operator: "<", value: "3" });
+    });
+});
+
+describe("operators per attribute kind", () => {
+    const values = (kinds: string[] | undefined) => operatorsFor(DEFAULT_OPERATORS, kinds).map((o) => o.value);
+    const ALL = [">", ">=", "<", "<=", "==", "!=", "~=", EXISTS_OPERATOR];
+    const MATCH = ["==", "!=", "~=", EXISTS_OPERATOR];
+
+    it("offers every operator when the kind is unknown", () => {
+        expect(values(undefined)).toEqual(ALL);
+        expect(values([])).toEqual(ALL);
+        expect(values(["FutureProperty"])).toEqual(ALL);
+    });
+
+    it("offers the operators that fit each kind", () => {
+        expect(values(["Property"])).toEqual(ALL);
+        expect(values(["ListProperty"])).toEqual(ALL);
+        expect(values(["Relationship"])).toEqual(MATCH);
+        expect(values(["ListRelationship"])).toEqual(MATCH);
+        expect(values(["LanguageProperty"])).toEqual(MATCH);
+        expect(values(["VocabProperty"])).toEqual(MATCH);
+        expect(values(["GeoProperty"])).toEqual([EXISTS_OPERATOR]);
+        expect(values(["JsonProperty"])).toEqual([EXISTS_OPERATOR]);
+    });
+
+    it("offers only the operators that fit every kind of a mixed attribute", () => {
+        expect(values(["Property", "Relationship"])).toEqual(MATCH);
+        expect(values(["Relationship", "GeoProperty"])).toEqual([EXISTS_OPERATOR]);
+        expect(values(["Relationship", "FutureProperty"])).toEqual(MATCH);
+    });
+
+    it("keeps an operator it doesn't know", () => {
+        const custom = [...DEFAULT_OPERATORS, { value: "near", label: "near" }];
+        expect(operatorsFor(custom, ["GeoProperty"]).map((o) => o.value)).toEqual([EXISTS_OPERATOR, "near"]);
+    });
+});
+
+describe("selectedAttributeKinds", () => {
+    const kinded: QueryBuilderType[] = [
+        {
+            key: "A",
+            label: "A",
+            properties: ["owner", "x", "free", "constructor"],
+            attributeKinds: { owner: ["Relationship"], x: ["Property"], constructor: ["Property"] },
+        },
+        {
+            key: "B",
+            label: "B",
+            properties: ["owner", "x"],
+            attributeKinds: { owner: ["Relationship"], x: ["Relationship"] },
+        },
+        { key: "C", label: "C", properties: ["owner", "level"] },
+    ];
+
+    it("joins the kinds of the selected types", () => {
+        expect(selectedAttributeKinds(kinded, ["A", "B"])).toEqual({
+            owner: ["Relationship"],
+            x: ["Property", "Relationship"],
+            constructor: ["Property"],
+        });
+    });
+
+    it("leaves an attribute out when one selected type doesn't know its kind", () => {
+        expect(selectedAttributeKinds(kinded, ["A", "C"])).toEqual({ x: ["Property"], constructor: ["Property"] });
+    });
+
+    it("gives nothing for unselected types or types without kinds", () => {
+        expect(selectedAttributeKinds(kinded, [])).toEqual({});
+        expect(selectedAttributeKinds(types, ["a|Camera"])).toEqual({});
+    });
+
+    it("reads only own entries", () => {
+        expect(kindsOf({ x: ["Property"] }, "x")).toEqual(["Property"]);
+        expect(kindsOf({ x: ["Property"] }, "toString")).toBeUndefined();
+        expect(kindsOf(undefined, "x")).toBeUndefined();
+        expect(
+            selectedAttributeKinds([{ key: "D", label: "D", properties: ["toString"], attributeKinds: {} }], ["D"]),
+        ).toEqual({});
+    });
+});
+
+describe("setConditionProperty", () => {
+    const relationship = operatorsFor(DEFAULT_OPERATORS, ["Relationship"]);
+    const geo = operatorsFor(DEFAULT_OPERATORS, ["GeoProperty"]);
+
+    it("keeps an operator that still fits", () => {
+        const row = newQueryCondition({ property: "a", operator: "==", value: "x" });
+        expect(setConditionProperty([row], row.id, "owner", relationship)[0]).toEqual({
+            ...row,
+            property: "owner",
+        });
+    });
+
+    it("switches to the first fitting operator, and clears the value for exists", () => {
+        const row = newQueryCondition({ property: "a", operator: ">", value: "3" });
+        expect(setConditionProperty([row], row.id, "owner", relationship)[0]).toMatchObject({
+            property: "owner",
+            operator: "==",
+            value: "3",
+        });
+        expect(setConditionProperty([row], row.id, "location", geo)[0]).toMatchObject({
+            property: "location",
+            operator: EXISTS_OPERATOR,
+            value: "",
+        });
+    });
+
+    it("leaves other rows alone", () => {
+        const rows = [newQueryCondition({ property: "a" }), newQueryCondition({ property: "b" })];
+        expect(setConditionProperty(rows, rows[1].id, "c", DEFAULT_OPERATORS)[0]).toBe(rows[0]);
     });
 });
 

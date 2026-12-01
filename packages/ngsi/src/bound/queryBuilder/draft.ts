@@ -15,29 +15,41 @@ import {
     parseNgsiQuery,
     QueryParseError,
 } from "../../query/ngsiQuery";
+import { fullType } from "../../query/params";
 import type { EntityQuery, EntityTypeInfo, EntityTypeRef, SavedQuery } from "../../types";
 
 const SEPARATOR = "|";
 
 export const typeKey = (ref: EntityTypeRef): string => `${ref.contextUri ?? ""}${SEPARATOR}${ref.type}`;
 
-function refFromKey(key: string): EntityTypeRef {
+export function refFromKey(key: string): EntityTypeRef {
     const at = key.lastIndexOf(SEPARATOR);
     const contextUri = at < 0 ? "" : key.slice(0, at);
     const type = at < 0 ? key : key.slice(at + 1);
     return contextUri ? { type, contextUri } : { type };
 }
 
-export function toBuilderTypes(infos: EntityTypeInfo[]): QueryBuilderType[] {
+type TypeAttribute = EntityTypeInfo["attributes"][number];
+
+const inConditions = (a: TypeAttribute) =>
+    a.kinds ? a.kinds.some((kind) => kind !== "JsonProperty") : a.kind === "Property";
+
+export function toBuilderTypes(infos: EntityTypeInfo[], details: EntityTypeInfo[] = []): QueryBuilderType[] {
     const colors = generateTypeColors(infos.map((info) => info.type.type));
-    return infos.map((info) => ({
-        key: typeKey(info.type),
-        label: info.type.type,
-        count: info.count,
-        color: colors[info.type.type],
-        properties: info.attributes.filter((a) => a.kind === "Property").map((a) => a.name),
-        attributes: info.attributes.map((a) => a.name),
-    }));
+    const detailsOf = new Map(details.map((d) => [fullType(d.type), d.attributes]));
+    return infos.map((info) => {
+        const attributes = detailsOf.get(fullType(info.type)) ?? info.attributes;
+        const known = attributes.flatMap((a) => (a.kinds ? [[a.name, a.kinds] as const] : []));
+        return {
+            key: typeKey(info.type),
+            label: info.type.type,
+            count: info.count,
+            color: colors[info.type.type],
+            properties: attributes.filter(inConditions).map((a) => a.name),
+            attributes: [...new Set([...info.attributes, ...attributes].map((a) => a.name))],
+            ...(known.length > 0 && { attributeKinds: Object.fromEntries(known) }),
+        };
+    });
 }
 
 export function emptyDraft(): QueryBuilderDraft {

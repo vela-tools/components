@@ -1,8 +1,17 @@
 import { useCallback, useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import type { QueryBuilderDraft, QueryBuilderType } from "@vela-tools/ui";
 import { useEntityTypes } from "../../hooks/useEntityTypes";
+import { useTypeDetails } from "../../hooks/useTypeDetails";
 import type { EntityQuery, EntityTypeRef } from "../../types";
-import { draftToQuery, emptyDraft, previewOf, queryToDraft, toBuilderTypes, type DraftResult } from "./draft";
+import {
+    draftToQuery,
+    emptyDraft,
+    previewOf,
+    queryToDraft,
+    refFromKey,
+    toBuilderTypes,
+    type DraftResult,
+} from "./draft";
 
 export type UseQueryDraftOptions = {
     initialQuery?: EntityQuery;
@@ -29,7 +38,9 @@ export function useQueryDraft({ initialQuery }: UseQueryDraftOptions = {}): Quer
     );
 
     const infos = typesQuery.data;
-    const types = useMemo(() => toBuilderTypes(infos ?? []), [infos]);
+    const picked = useMemo(() => draft.typeKeys.map(refFromKey), [draft.typeKeys]);
+    const { details } = useTypeDetails(picked);
+    const types = useMemo(() => toBuilderTypes(infos ?? [], details), [infos, details]);
     const knownTypes = useMemo(() => (infos ? infos.map((info) => info.type) : NO_TYPES), [infos]);
     const preview = useMemo(() => previewOf(draft), [draft]);
 

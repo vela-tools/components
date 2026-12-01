@@ -68,6 +68,15 @@ describe("useTypeDetails", () => {
         expect(typeDetails.mock.calls.map(([t]) => t.type)).toEqual(["Camera", "OSMPlace"]);
     });
 
+    it("returns the same details while nothing changes", async () => {
+        const types = [fixtureTypes.Camera];
+        const { result, rerender } = renderHook(() => useTypeDetails(types), { wrapper: Wrapper });
+        await waitFor(() => expect(result.current.isLoading).toBe(false));
+        const first = result.current.details;
+        rerender();
+        expect(result.current.details).toBe(first);
+    });
+
     it("leaves out a type the broker gives no details for", async () => {
         const { result } = renderHook(() => useTypeDetails([fixtureTypes.Camera, { type: "Unknown" }]), {
             wrapper: Wrapper,

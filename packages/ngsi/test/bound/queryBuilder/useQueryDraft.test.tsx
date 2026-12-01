@@ -47,6 +47,24 @@ describe("useQueryDraft", () => {
         expect(result.current.draft.typesLoading).toBe(false);
     });
 
+    it("loads the kinds of the picked types only", async () => {
+        const { result } = renderDraft();
+        await waitFor(() => expect(result.current.draft.typesLoading).toBe(false));
+        const crowdKey = typeKey(fixtureTypes.CrowdFlowObserved);
+        expect(result.current.draft.types.every((t) => t.attributeKinds === undefined)).toBe(true);
+
+        act(() => result.current.draft.setDraft({ ...result.current.draft.draft, typeKeys: [crowdKey] }));
+
+        await waitFor(() =>
+            expect(result.current.draft.types.find((t) => t.key === crowdKey)?.attributeKinds).toMatchObject({
+                refSensor: ["Relationship"],
+                peopleCount: ["Property"],
+            }),
+        );
+        expect(result.current.draft.types.find((t) => t.key === crowdKey)?.properties).toContain("refSensor");
+        expect(result.current.draft.types.find((t) => t.key === camera)?.attributeKinds).toBeUndefined();
+    });
+
     it("turns the draft into a query and a preview", async () => {
         const { result } = renderDraft();
         await waitFor(() => expect(result.current.draft.typesLoading).toBe(false));

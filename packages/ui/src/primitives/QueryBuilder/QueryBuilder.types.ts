@@ -5,6 +5,7 @@ export type QueryBuilderType = {
     color?: string;
     properties: string[];
     attributes?: string[];
+    attributeKinds?: Record<string, string[]>;
 };
 
 export type QueryBuilderCondition = {

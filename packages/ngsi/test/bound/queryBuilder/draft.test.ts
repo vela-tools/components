@@ -33,7 +33,7 @@ describe("typeKey", () => {
 });
 
 describe("toBuilderTypes", () => {
-    it("offers only Property attributes, keeps counts and gives each type a colour", () => {
+    it("offers only guessed Property attributes, keeps counts and gives each type a colour", () => {
         const infos: EntityTypeInfo[] = [
             {
                 type: Camera,
@@ -64,6 +64,65 @@ describe("toBuilderTypes", () => {
             },
         ]);
         expect(camera.attributes).toEqual(["status", "location", "hasDevice"]);
+    });
+});
+
+describe("toBuilderTypes with type details", () => {
+    const guessed: EntityTypeInfo[] = [
+        {
+            type: Camera,
+            count: 2,
+            attributes: [
+                { name: "status", kind: "Property" },
+                { name: "refDevice", kind: "Property" },
+                { name: "location", kind: "GeoProperty" },
+                { name: "config", kind: "Property" },
+            ],
+        },
+        { type: OSMPlace, attributes: [{ name: "name", kind: "Property" }] },
+    ];
+    const cameraDetails: EntityTypeInfo = {
+        type: { ...Camera },
+        count: 2,
+        attributes: [
+            { name: "status", kind: "Property", kinds: ["Property"] },
+            { name: "refDevice", kind: "Relationship", kinds: ["Relationship"] },
+            { name: "location", kind: "GeoProperty", kinds: ["GeoProperty"] },
+            { name: "config", kind: "JsonProperty", kinds: ["JsonProperty"] },
+            { name: "mixed", kind: "Property", kinds: ["Property", "JsonProperty"] },
+        ],
+    };
+
+    it("keeps the guessed Property attributes and no kinds before details arrive", () => {
+        const [camera] = toBuilderTypes(guessed);
+        expect(camera.properties).toEqual(["status", "refDevice", "config"]);
+        expect(camera.attributeKinds).toBeUndefined();
+    });
+
+    it("takes the attributes and kinds from the details of a picked type", () => {
+        const [camera, place] = toBuilderTypes(guessed, [cameraDetails]);
+        expect(camera.properties).toEqual(["status", "refDevice", "location", "mixed"]);
+        expect(camera.attributeKinds).toEqual({
+            status: ["Property"],
+            refDevice: ["Relationship"],
+            location: ["GeoProperty"],
+            config: ["JsonProperty"],
+            mixed: ["Property", "JsonProperty"],
+        });
+        expect(camera.attributes).toEqual(["status", "refDevice", "location", "config", "mixed"]);
+        expect(camera.count).toBe(2);
+        expect(place.attributeKinds).toBeUndefined();
+    });
+
+    it("matches details to a type by its full name only", () => {
+        const other = { ...cameraDetails, type: { type: "Camera", contextUri: "https://other.example/" } };
+        expect(toBuilderTypes(guessed, [other])[0].attributeKinds).toBeUndefined();
+    });
+
+    it("offers kinds the broker stated also on the fallback path", () => {
+        const [camera] = toBuilderTypes([{ ...cameraDetails }]);
+        expect(camera.properties).toContain("refDevice");
+        expect(camera.attributeKinds?.refDevice).toEqual(["Relationship"]);
     });
 });
 
