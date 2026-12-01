@@ -1,6 +1,12 @@
+EXISTS_OPERATOR
 NgsiQueryInput
 QueryCondition
 QueryParseError
+brokerQuery
 buildNgsiQuery
+conditionText
+hasEntitySelector
+isCompleteCondition
 parseConditions
 parseNgsiQuery
+toNgsiParams
