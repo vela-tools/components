@@ -28,6 +28,14 @@ export type NgsiLdAttribute = NgsiLdAttributeMeta &
 
 export type EntityTypeRef = { type: string; contextUri?: string };
 
+export type SourceIdentity = {
+    id: string;
+    alias: string;
+    uptime: string;
+    timeAt: string;
+    extras?: unknown;
+};
+
 export type EntityTypeInfo = {
     type: EntityTypeRef;
     attributes: { name: string; kind: NgsiLdAttribute["type"]; kinds?: NgsiLdAttribute["type"][] }[];

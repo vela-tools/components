@@ -56,6 +56,7 @@ describe("NgsiBrokersProvider", () => {
             id: "https://a.example/ngsi-ld/v1|https://context.example",
             name: "Den Haag",
             url: "https://a.example/ngsi-ld/v1",
+            contextUrl: "https://context.example",
         });
         expect(createAdapters).toHaveBeenLastCalledWith(result.current.brokers.selected);
     });
@@ -165,6 +166,7 @@ describe("NgsiBrokersProvider", () => {
             id: "https://a.example/ngsi-ld/v1|https://context.example|city",
             name: "City",
             url: "https://a.example/ngsi-ld/v1",
+            contextUrl: "https://context.example",
             tenant: "city",
         });
     });

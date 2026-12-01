@@ -8,6 +8,8 @@ export { QueryBuilder } from "./QueryBuilder";
 export type { QueryBuilderProps } from "./QueryBuilder";
 export { BrokerStatus } from "./BrokerStatus";
 export { BrokerConnector } from "./BrokerConnector";
+export { BrokerOverview } from "./BrokerOverview";
+export type { BrokerOverviewProps } from "./BrokerOverview";
 export type { BrokerConnectorProps } from "./BrokerConnector";
 export type { BrokerStatusProps } from "./BrokerStatus";
 export { EntityJson } from "./EntityJson";

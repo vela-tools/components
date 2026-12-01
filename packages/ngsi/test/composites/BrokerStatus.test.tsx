@@ -1,12 +1,16 @@
 import { MantineProvider } from "@mantine/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { NgsiAdapters } from "../../src/adapters";
 import { useNgsiCommands } from "../../src/hooks/useNgsi";
 import { NgsiProvider, type BrokerInfo } from "../../src/runtime/NgsiProvider";
-import { createMockNgsiAdapter, type MockAdapterOptions } from "../../src/testing/createMockNgsiAdapter";
+import {
+    createMockNgsiAdapter,
+    defaultMockFixtures,
+    type MockAdapterOptions,
+} from "../../src/testing/createMockNgsiAdapter";
 import { BrokerStatus } from "../../src/composites/BrokerStatus";
 
 beforeAll(() => {
@@ -131,15 +135,50 @@ describe("BrokerStatus", () => {
         });
     });
 
-    it("opens the details in a modal only when they are given", async () => {
-        const { unmount } = renderStatus(
+    it("opens the broker overview by default", async () => {
+        renderStatus(
+            <Broker
+                info={{ ...broker, contextUrl: "https://context.example", tenant: "city" }}
+                adapters={createMockNgsiAdapter({
+                    ...defaultMockFixtures(),
+                    sourceIdentity: {
+                        id: "urn:cs:1",
+                        alias: "local-scorpio",
+                        uptime: "P1DT2H",
+                        timeAt: "2026-12-01T10:00:00Z",
+                    },
+                })}
+            >
+                <BrokerStatus />
+            </Broker>,
+        );
+        await waitFor(() => expect(statusOf("Den Haag")).toBe("connected"));
+        fireEvent.click(screen.getByRole("button"));
+        const dialog = within(await screen.findByRole("dialog"));
+        const row = (label: string) => dialog.getByText(label).closest("tr")?.querySelector("td")?.textContent;
+        expect(row("URL")).toBe("https://broker.example/ngsi-ld/v1");
+        expect(row("Context")).toBe("https://context.example");
+        expect(row("Tenant")).toBe("city");
+        expect(row("Entity types")).toBe("4");
+        expect(await dialog.findByText("local-scorpio")).toBeTruthy();
+        expect(row("Uptime")).toBe("P1DT2H");
+        expect(row("Broker time")).toBe("2026-12-01T10:00:00Z");
+    });
+
+    it("says when the broker doesn't describe itself, and shows the default tenant", async () => {
+        renderStatus(
             <Broker adapters={createMockNgsiAdapter()}>
                 <BrokerStatus />
             </Broker>,
         );
-        expect(screen.queryByRole("button")).toBeNull();
-        unmount();
+        fireEvent.click(screen.getByRole("button"));
+        const dialog = within(await screen.findByRole("dialog"));
+        expect(await dialog.findByText("The broker doesn't describe itself (/info/sourceIdentity).")).toBeTruthy();
+        expect(dialog.getByText("Tenant").closest("tr")?.querySelector("td")?.textContent).toBe("default");
+        expect(dialog.queryByText("Context")).toBeNull();
+    });
 
+    it("opens the given details instead of the overview", async () => {
         renderStatus(
             <Broker adapters={createMockNgsiAdapter()}>
                 <BrokerStatus details={<p>Broker config</p>} />
@@ -147,5 +186,6 @@ describe("BrokerStatus", () => {
         );
         fireEvent.click(screen.getByRole("button"));
         expect(await screen.findByText("Broker config")).toBeTruthy();
+        expect(screen.queryByText("Entity types")).toBeNull();
     });
 });

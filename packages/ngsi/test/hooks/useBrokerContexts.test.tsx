@@ -14,7 +14,7 @@ let listContexts: ReturnType<typeof vi.fn<BrokerInfoSource["listContexts"]>>;
 beforeEach(() => {
     queryClient = new QueryClient();
     listContexts = vi.fn<BrokerInfoSource["listContexts"]>(async () => ["https://a.example/context.jsonld"]);
-    adapters = { ...createMockNgsiAdapter(), brokerInfo: { listContexts } };
+    adapters = { ...createMockNgsiAdapter(), brokerInfo: { listContexts, sourceIdentity: async () => null } };
 });
 
 afterEach(cleanup);

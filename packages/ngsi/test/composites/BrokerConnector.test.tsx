@@ -15,7 +15,7 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-function renderConnector(contextField?: boolean, tenantField?: boolean) {
+function renderConnector(contextField?: boolean, tenantField?: boolean, overview?: boolean) {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     return render(
         <MantineProvider>
@@ -24,7 +24,7 @@ function renderConnector(contextField?: boolean, tenantField?: boolean) {
                     defaultBrokers={[{ name: "Den Haag", url: "https://a.example/ngsi-ld/v1" }]}
                     createAdapters={createAdapters}
                 >
-                    <BrokerConnector contextField={contextField} tenantField={tenantField} />
+                    <BrokerConnector contextField={contextField} tenantField={tenantField} overview={overview} />
                 </NgsiBrokersProvider>
             </QueryClientProvider>
         </MantineProvider>,
@@ -111,6 +111,18 @@ describe("BrokerConnector", () => {
         expect(context().getAttribute("role")).toBeNull();
         fireEvent.click(context());
         expect(screen.queryAllByRole("option", { hidden: true })).toHaveLength(0);
+    });
+
+    it("shows the broker overview above the brokers, unless turned off", async () => {
+        renderConnector();
+        const dialog = await openDetails();
+        expect(dialog.getByText("Entity types")).toBeTruthy();
+        expect(dialog.getByText("URL").closest("tr")?.querySelector("td")?.textContent).toBe(
+            "https://a.example/ngsi-ld/v1",
+        );
+        cleanup();
+        renderConnector(undefined, undefined, false);
+        expect((await openDetails()).queryByText("Entity types")).toBeNull();
     });
 
     it("can leave out the tenant field", async () => {
