@@ -1,6 +1,6 @@
 {
   "name": "@vela-tools/ngsi-client",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Reference NGSI-LD adapter (fetch, headers, validation) implementing the @vela-tools/ngsi contract",
   "keywords": [
     "ngsi-ld",
@@ -54,10 +54,10 @@
     "zod": "^4.0.0"
   },
   "peerDependencies": {
-    "@vela-tools/ngsi": "^1.0.0"
+    "@vela-tools/ngsi": "^1.1.0"
   },
   "devDependencies": {
-    "@vela-tools/ngsi": "^1.0.0",
+    "@vela-tools/ngsi": "^1.1.0",
     "vitest": "^5.1.0"
   }
 }
