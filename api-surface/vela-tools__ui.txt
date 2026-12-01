@@ -42,6 +42,7 @@ EntityTableFiltersToggleProps
 EntityTablePartProps
 EntityTableParts
 EntityTableProvider
+EntityTableSysAttrsToggleProps
 EntityTableToolbarProps
 ItemPicker
 ItemPickerContextValue
@@ -67,11 +68,14 @@ NotificationListParts
 NotificationListProvider
 NotificationListTableProps
 NotificationRecord
+QUERY_EXISTS_OPERATOR
 QueryBuilder
+QueryBuilderAttributes
 QueryBuilderCondition
 QueryBuilderConditionsProps
 QueryBuilderContextValue
 QueryBuilderDraft
+QueryBuilderEntityIds
 QueryBuilderGeo
 QueryBuilderLocks
 QueryBuilderOperator

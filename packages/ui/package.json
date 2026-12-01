@@ -1,6 +1,6 @@
 {
   "name": "@vela-tools/ui",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Vela primitive parts, leaves, theme and design tokens",
   "keywords": [
     "react",
