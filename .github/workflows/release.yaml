@@ -162,16 +162,15 @@ jobs:
       - name: Generate release notes
         id: changelog
         uses: orhun/git-cliff-action@v4
+        # The action puts args on a bash command line, which would expand the path glob, so the patterns go through git-cliff's environment.
         env:
           GIT_CLIFF_TAG: ${{ github.ref_name }}
+          GIT_CLIFF_INCLUDE_PATH: packages/${{ needs.plan.outputs.name }}/**
+          GIT_CLIFF_TAG_PATTERN: ^@vela-tools/${{ needs.plan.outputs.name }}@[1-9][0-9]*[.]
         with:
           config: cliff.toml
           version: v2.14.2
-          args: >-
-            ${{ steps.notes.outputs.range }}
-            --include-path packages/${{ needs.plan.outputs.name }}/**
-            --tag-pattern ^@vela-tools/${{ needs.plan.outputs.name }}@[1-9][0-9]*[.]
-            --strip all
+          args: ${{ steps.notes.outputs.range }} --strip all
 
       - name: Compose release body
         env:
