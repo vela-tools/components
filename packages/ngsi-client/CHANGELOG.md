@@ -1,5 +1,29 @@
 # Changelog
 
+## [@vela-tools/ngsi-client@1.1.0](https://github.com/vela-tools/components/compare/@vela-tools/ngsi-client@1.0.0...@vela-tools/ngsi-client@1.1.0) - 2026-12-01
+
+### Changes
+
+#### 🚀 Features
+
+- show a broker overview with its identity in the broker dialog
+- suggest the broker's stored contexts in the broker form
+- read attribute kinds of selected entity types from the broker
+- add system attributes toggle, lang in details and raw JSON formats
+- validate every NGSI-LD attribute type and read entity scope
+- select subscription entities by ids or id pattern
+- accept every Query Entities parameter in text mode
+- extend EntityQuery with id, projection, scope and geo shape members
+
+<details>
+<summary>Internal changes (1)</summary>
+
+#### 🧹 Chores
+
+- bump `@vela-tools`/ngsi-client to 1.1.0
+
+</details>
+
 ## [@vela-tools/ngsi-client@1.0.0](https://github.com/vela-tools/components/releases/tag/@vela-tools/ngsi-client@1.0.0) - 2026-11-23
 
 Initial release.
