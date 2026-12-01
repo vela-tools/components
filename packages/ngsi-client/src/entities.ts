@@ -3,12 +3,30 @@ import { z } from "zod";
 import { brokerQuery, hasEntitySelector, toNgsiParams } from "@vela-tools/ngsi/query";
 import type { NgsiLdClientConfig } from "./config";
 import { NgsiClientError, type Http } from "./http";
-import { contextFromLink, toTypeRef } from "./iri";
+import { contextFromLink, fromTypeRef, toTypeRef } from "./iri";
 import { entitySchema, reasonOf, typeDetailsSchema, typeInfoSchema, typeListSchema } from "./schemas";
 import { createSegmentGetter } from "./segments";
 
 export const CORE_CONTEXT = "https://uri.etsi.org/ngsi-ld/v1/ngsi-ld-core-context-v1.9.jsonld";
-const KINDS: NgsiLdAttribute["type"][] = ["Property", "GeoProperty", "Relationship"];
+type AttributeKind = NgsiLdAttribute["type"];
+
+const KINDS: Record<AttributeKind, true> = {
+    Property: true,
+    GeoProperty: true,
+    Relationship: true,
+    LanguageProperty: true,
+    VocabProperty: true,
+    ListProperty: true,
+    ListRelationship: true,
+    JsonProperty: true,
+};
+
+const isKind = (t: string): t is AttributeKind => Object.hasOwn(KINDS, t);
+
+function attributeKinds(name: string, attributeTypes: string[] | undefined): EntityTypeInfo["attributes"][number] {
+    const kinds = [...new Set((attributeTypes ?? []).filter(isKind))];
+    return kinds.length ? { name, kind: kinds[0], kinds } : { name, kind: "Property" };
+}
 const GEO_ATTRIBUTES = new Set(["location", "observationSpace", "operationSpace"]);
 const DETAILS_CONCURRENCY = 4;
 
@@ -79,26 +97,17 @@ export function createEntitySource(http: Http, config: NgsiLdClientConfig): Enti
         return r.data;
     }
 
-    async function typeInfo(name: string, signal?: AbortSignal): Promise<EntityTypeInfo> {
-        const ref = toTypeRef(name);
+    async function readTypeInfo(name: string, signal?: AbortSignal): Promise<EntityTypeInfo | null> {
         try {
             const { body } = await getBySegment("/types", name, { signal });
             const r = typeInfoSchema.safeParse(body);
             if (!r.success) {
                 config.onInvalid?.({ kind: "type", value: body, reason: reasonOf(r.error) });
-                return { type: ref, attributes: [] };
+                return null;
             }
             return {
-                type: ref,
-                attributes: r.data.attributeDetails.map((a) => {
-                    const t = a.attributeTypes?.[0];
-                    return {
-                        name: a.attributeName,
-                        kind: KINDS.includes(t as NgsiLdAttribute["type"])
-                            ? (t as NgsiLdAttribute["type"])
-                            : "Property",
-                    };
-                }),
+                type: toTypeRef(name),
+                attributes: r.data.attributeDetails.map((a) => attributeKinds(a.attributeName, a.attributeTypes)),
                 count: r.data.entityCount,
             };
         } catch (e) {
@@ -109,7 +118,7 @@ export function createEntitySource(http: Http, config: NgsiLdClientConfig): Enti
                     value: name,
                     reason: `its details could not be read: ${e.message}`,
                 });
-            return { type: ref, attributes: [] };
+            return null;
         }
     }
 
@@ -132,7 +141,15 @@ export function createEntitySource(http: Http, config: NgsiLdClientConfig): Enti
                     `The broker's list of entity types can't be read: ${reasonOf(names.error)}`,
                     body,
                 );
-            return mapLimit(names.data, DETAILS_CONCURRENCY, (n) => typeInfo(n, opts?.signal));
+            return mapLimit(
+                names.data,
+                DETAILS_CONCURRENCY,
+                async (n) => (await readTypeInfo(n, opts?.signal)) ?? { type: toTypeRef(n), attributes: [] },
+            );
+        },
+
+        typeDetails(type, opts) {
+            return readTypeInfo(fromTypeRef(type), opts?.signal);
         },
 
         async queryEntities(query: EntityQuery, opts) {

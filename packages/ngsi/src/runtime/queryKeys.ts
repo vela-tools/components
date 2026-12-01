@@ -1,5 +1,6 @@
 import type { EntityReadOptions, NotificationSource } from "../adapters";
-import type { EntityQuery } from "../types";
+import { fullType } from "../query/params";
+import type { EntityQuery, EntityTypeRef } from "../types";
 
 export type NotificationQuery = Parameters<NotificationSource["list"]>[0];
 
@@ -21,6 +22,8 @@ const withRead = <K extends readonly unknown[]>(key: K, read: EntityReadOptions 
 export const ngsiKeys = {
     all: (brokerId: string) => ["ngsi", brokerId] as const,
     types: (brokerId: string) => ["ngsi", brokerId, "types"] as const,
+    typeDetails: (brokerId: string, type: EntityTypeRef) =>
+        ["ngsi", brokerId, "types", "details", fullType(type)] as const,
     entityLists: (brokerId: string) => ["ngsi", brokerId, "entities"] as const,
     entities: (brokerId: string, query: EntityQuery, read?: Pick<EntityReadOptions, "sysAttrs">) =>
         withRead(["ngsi", brokerId, "entities", query] as const, read),

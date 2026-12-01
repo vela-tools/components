@@ -15,6 +15,14 @@ describe("entities", () => {
         expect(crowd.attributes).toContainEqual({ name: "location", kind: "GeoProperty" });
     });
 
+    it("gives the details of one type with its kinds, and null for an unknown type", async () => {
+        const { entities } = createMockNgsiAdapter();
+        const crowd = await entities.typeDetails!(fixtureTypes.CrowdFlowObserved);
+        expect(crowd?.count).toBe(3);
+        expect(crowd?.attributes).toContainEqual({ name: "refSensor", kind: "Relationship", kinds: ["Relationship"] });
+        expect(await entities.typeDetails!({ type: "Nope" })).toBeNull();
+    });
+
     it("filters by type ref (short name or full IRI)", async () => {
         const { entities } = createMockNgsiAdapter();
         expect((await entities.queryEntities({ types: [fixtureTypes.Camera] })).total).toBe(2);

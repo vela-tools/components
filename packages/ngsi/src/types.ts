@@ -30,7 +30,7 @@ export type EntityTypeRef = { type: string; contextUri?: string };
 
 export type EntityTypeInfo = {
     type: EntityTypeRef;
-    attributes: { name: string; kind: NgsiLdAttribute["type"] }[];
+    attributes: { name: string; kind: NgsiLdAttribute["type"]; kinds?: NgsiLdAttribute["type"][] }[];
     count?: number;
 };
 
