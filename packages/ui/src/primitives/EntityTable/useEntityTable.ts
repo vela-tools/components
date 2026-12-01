@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { TabulatorFull as Tabulator, type ColumnDefinition, type Options, type RowComponent } from "tabulator-tables";
 import type { EntityRow } from "../../utils/entity";
 
-export type EntityTablePaging = {
+type EntityTablePaging = {
     page: number;
     total?: number;
     onPageChange: (page: number) => void;
