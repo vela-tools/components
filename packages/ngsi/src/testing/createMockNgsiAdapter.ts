@@ -31,6 +31,7 @@ export type MockFixtures = {
 
 export type MockMethod =
     | "entities.listTypes"
+    | "entities.typeDetails"
     | "entities.queryEntities"
     | "entities.getEntity"
     | "subscriptions.list"
@@ -183,6 +184,10 @@ function sameType(ref: EntityTypeRef, type: string): boolean {
     return ref.type === type || (ref.contextUri ?? "") + ref.type === type;
 }
 
+function sameRef(a: EntityTypeRef, b: EntityTypeRef): boolean {
+    return a.contextUri && b.contextUri ? a.contextUri + a.type === b.contextUri + b.type : a.type === b.type;
+}
+
 export function createMockNgsiAdapter(
     fixtures: MockFixtures = defaultMockFixtures(),
     options: MockAdapterOptions = {},
@@ -233,6 +238,13 @@ export function createMockNgsiAdapter(
         entities: {
             listTypes: (opts) =>
                 call("entities.listTypes", [], opts, () => fixtures.types ?? deriveTypes(entities, refs)),
+            typeDetails: (type, opts) =>
+                call("entities.typeDetails", [type], opts, () => {
+                    const info = (fixtures.types ?? deriveTypes(entities, refs)).find((t) => sameRef(t.type, type));
+                    return info
+                        ? { ...info, attributes: info.attributes.map((a) => ({ ...a, kinds: a.kinds ?? [a.kind] })) }
+                        : null;
+                }),
             queryEntities: (q, opts) => call("entities.queryEntities", [q], opts, () => query(q)),
             getEntity: (id, opts) =>
                 call("entities.getEntity", [id], opts, () => entities.find((e) => e.id === id) ?? null),

@@ -30,10 +30,10 @@ describe("listTypes", () => {
         expect(sensor.type).toEqual({ type: "VirtualCameraSensor", contextUri: "https://example.org/vela/" });
         expect(sensor.count).toBe(12);
         expect(sensor.attributes).toEqual([
-            { name: "https://smartdatamodels.org/name", kind: "Property" },
-            { name: "https://example.org/vela/hasDevice", kind: "Relationship" },
-            { name: "https://example.org/vela/separatorLine", kind: "GeoProperty" },
-            { name: "https://example.org/vela/legacy", kind: "Property" },
+            { name: "https://smartdatamodels.org/name", kind: "Property", kinds: ["Property"] },
+            { name: "https://example.org/vela/hasDevice", kind: "Relationship", kinds: ["Relationship"] },
+            { name: "https://example.org/vela/separatorLine", kind: "GeoProperty", kinds: ["GeoProperty"] },
+            { name: "https://example.org/vela/legacy", kind: "LanguageProperty", kinds: ["LanguageProperty"] },
         ]);
     });
 
@@ -177,7 +177,7 @@ describe("listTypes", () => {
         expect(list).toEqual([
             {
                 type: { type: "VirtualCameraSensor", contextUri: "https://example.org/vela/" },
-                attributes: [{ name: "pH", kind: "Property" }],
+                attributes: [{ name: "pH", kind: "Property", kinds: ["Property"] }],
                 count: 2,
             },
         ]);
@@ -209,6 +209,132 @@ describe("listTypes", () => {
             "GET /types": { status: 502, headers: {}, body: "Failed to connect to upstream server" },
         });
         await expect(src.listTypes()).rejects.toMatchObject({ name: "NgsiClientError", status: 502 });
+    });
+});
+
+const json = (body: unknown): Fixture => ({ status: 200, headers: { "content-type": "application/json" }, body });
+
+describe("typeDetails", () => {
+    const sensor = { type: "VirtualCameraSensor", contextUri: "https://example.org/vela/" };
+
+    it("reads the kinds and count of one type from /types/{type}", async () => {
+        const { src, fetch } = source({ [`GET /types/${SENSOR}`]: typeInfo });
+        const info = await src.typeDetails!(sensor);
+        expect(fetch).toHaveBeenCalledTimes(1);
+        expect(lastUrl(fetch).pathname).toBe(`/ngsi-ld/v1/types/${encodeURIComponent(SENSOR)}`);
+        expect(info).toEqual({
+            type: sensor,
+            attributes: [
+                { name: "https://smartdatamodels.org/name", kind: "Property", kinds: ["Property"] },
+                { name: "https://example.org/vela/hasDevice", kind: "Relationship", kinds: ["Relationship"] },
+                { name: "https://example.org/vela/separatorLine", kind: "GeoProperty", kinds: ["GeoProperty"] },
+                { name: "https://example.org/vela/legacy", kind: "LanguageProperty", kinds: ["LanguageProperty"] },
+            ],
+            count: 12,
+        });
+    });
+
+    it("asks for a short type name as it is", async () => {
+        const { src, fetch } = source({
+            "GET /types/T4Kind": json({ typeName: "T4Kind", entityCount: 2, attributeDetails: [] }),
+        });
+        expect(await src.typeDetails!({ type: "T4Kind" })).toEqual({
+            type: { type: "T4Kind" },
+            attributes: [],
+            count: 2,
+        });
+        expect(lastUrl(fetch).pathname).toBe("/ngsi-ld/v1/types/T4Kind");
+    });
+
+    it("keeps every kind of an attribute that has several, and every newer kind", async () => {
+        const { src } = source({
+            "GET /types/T4Kind": json({
+                typeName: "T4Kind",
+                entityCount: 2,
+                attributeDetails: [
+                    { attributeName: "x", attributeTypes: ["Property", "Relationship"] },
+                    { attributeName: "owner", attributeTypes: ["Relationship"] },
+                    { attributeName: "category", attributeTypes: ["VocabProperty"] },
+                    { attributeName: "readings", attributeTypes: ["ListProperty"] },
+                    { attributeName: "related", attributeTypes: ["ListRelationship"] },
+                    { attributeName: "config", attributeTypes: ["JsonProperty"] },
+                ],
+            }),
+        });
+        const info = await src.typeDetails!({ type: "T4Kind" });
+        expect(info?.attributes).toEqual([
+            { name: "x", kind: "Property", kinds: ["Property", "Relationship"] },
+            { name: "owner", kind: "Relationship", kinds: ["Relationship"] },
+            { name: "category", kind: "VocabProperty", kinds: ["VocabProperty"] },
+            { name: "readings", kind: "ListProperty", kinds: ["ListProperty"] },
+            { name: "related", kind: "ListRelationship", kinds: ["ListRelationship"] },
+            { name: "config", kind: "JsonProperty", kinds: ["JsonProperty"] },
+        ]);
+    });
+
+    it("leaves kinds out when the broker names none it knows", async () => {
+        const { src } = source({
+            "GET /types/T4Kind": json({
+                typeName: "T4Kind",
+                attributeDetails: [
+                    { attributeName: "a", attributeTypes: ["FutureProperty"] },
+                    { attributeName: "b" },
+                    { attributeName: "c", attributeTypes: ["FutureProperty", "Relationship", "Relationship"] },
+                ],
+            }),
+        });
+        const info = await src.typeDetails!({ type: "T4Kind" });
+        expect(info?.attributes).toEqual([
+            { name: "a", kind: "Property" },
+            { name: "b", kind: "Property" },
+            { name: "c", kind: "Relationship", kinds: ["Relationship"] },
+        ]);
+    });
+
+    it("returns null for a type the broker doesn't know, without a report", async () => {
+        const onInvalid = vi.fn();
+        const { src } = source(
+            {
+                "GET /types/Gone": {
+                    status: 404,
+                    headers: { "content-type": "application/json" },
+                    body: { type: "https://uri.etsi.org/ngsi-ld/errors/ResourceNotFound", title: "Not found" },
+                },
+            },
+            { onInvalid },
+        );
+        expect(await src.typeDetails!({ type: "Gone" })).toBeNull();
+        expect(onInvalid).not.toHaveBeenCalled();
+    });
+
+    it("returns null and reports an answer it can't read", async () => {
+        const onInvalid = vi.fn();
+        const { src } = source({ "GET /types/Odd": json({ attributeDetails: "nope" }) }, { onInvalid });
+        expect(await src.typeDetails!({ type: "Odd" })).toBeNull();
+        expect(onInvalid).toHaveBeenCalledWith(expect.objectContaining({ kind: "type" }));
+    });
+
+    it("returns null and reports a broker error other than 404", async () => {
+        const onInvalid = vi.fn();
+        const { src } = source(
+            { "GET /types/Busy": { status: 503, headers: {}, body: "Service Unavailable" } },
+            { onInvalid },
+        );
+        expect(await src.typeDetails!({ type: "Busy" })).toBeNull();
+        expect(onInvalid).toHaveBeenCalledWith(
+            expect.objectContaining({
+                kind: "type",
+                value: "Busy",
+                reason: expect.stringContaining("could not be read"),
+            }),
+        );
+    });
+
+    it("passes an abort on instead of returning null", async () => {
+        const abort = new DOMException("The operation was aborted.", "AbortError");
+        const fetch = vi.fn(() => Promise.reject(abort));
+        const cfg = { url: BASE, fetch };
+        await expect(createEntitySource(createHttp(cfg), cfg).typeDetails!({ type: "T4Kind" })).rejects.toBeDefined();
     });
 });
 

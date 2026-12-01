@@ -1,6 +1,7 @@
 import type {
     EntityQuery,
     EntityTypeInfo,
+    EntityTypeRef,
     NgsiLdEntity,
     Notification,
     SavedQuery,
@@ -18,6 +19,7 @@ export type EntityReadOptions = { sysAttrs?: boolean; lang?: string; format?: En
 
 export interface EntitySource {
     listTypes(opts?: AdapterOptions): Promise<EntityTypeInfo[]>;
+    typeDetails?(type: EntityTypeRef, opts?: AdapterOptions): Promise<EntityTypeInfo | null>;
     queryEntities(
         query: EntityQuery,
         opts?: AdapterOptions & Pick<EntityReadOptions, "sysAttrs">,

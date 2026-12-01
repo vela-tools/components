@@ -80,6 +80,8 @@ export { useEntity } from "./hooks/useEntity";
 export { useEntities } from "./hooks/useEntities";
 export { useActiveQuery } from "./hooks/useActiveQuery";
 export { useEntityTypes } from "./hooks/useEntityTypes";
+export { useTypeDetails } from "./hooks/useTypeDetails";
+export type { TypeDetailsResult } from "./hooks/useTypeDetails";
 export { useSubscriptions } from "./hooks/useSubscriptions";
 export { useNotifications } from "./hooks/useNotifications";
 export { useSavedQueries } from "./hooks/useSavedQueries";
