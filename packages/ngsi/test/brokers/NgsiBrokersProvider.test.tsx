@@ -141,6 +141,81 @@ describe("NgsiBrokersProvider", () => {
         expect(result.current.brokers.selected.id).toBe(id);
     });
 
+    it("keeps a trimmed tenant, drops a blank one, and passes it to the adapters and the runtime", () => {
+        const { result } = renderHook(useAll, { wrapper: wrapper() });
+        let id = "";
+        act(() => {
+            const added = result.current.brokers.commands.save({
+                name: "City",
+                url: "https://a.example/ngsi-ld/v1",
+                contextUrl: "https://context.example",
+                tenant: "  city ",
+            });
+            if (added.ok) id = added.broker.id;
+            result.current.brokers.commands.save({ name: "Blank", url: "https://b.example", tenant: "  " });
+        });
+        expect(result.current.brokers.brokers.find((b) => b.name === "Blank")).not.toHaveProperty("tenant");
+
+        act(() => {
+            result.current.brokers.commands.select(id);
+        });
+        expect(result.current.brokers.selected.tenant).toBe("city");
+        expect(createAdapters).toHaveBeenLastCalledWith(expect.objectContaining({ tenant: "city" }));
+        expect(result.current.ngsi.broker).toEqual({
+            id: "https://a.example/ngsi-ld/v1|https://context.example|city",
+            name: "City",
+            url: "https://a.example/ngsi-ld/v1",
+            tenant: "city",
+        });
+    });
+
+    it("gives two brokers that differ only in tenant their own source id, and none a new id without a tenant", () => {
+        const { result } = renderHook(useAll, { wrapper: wrapper() });
+        const ids: string[] = [];
+        for (const tenant of [undefined, "city"]) {
+            act(() => {
+                const added = result.current.brokers.commands.save({
+                    name: tenant ?? "plain",
+                    url: DEFAULTS[0].url,
+                    contextUrl: DEFAULTS[0].contextUrl,
+                    tenant,
+                });
+                if (added.ok) result.current.brokers.commands.select(added.broker.id);
+            });
+            ids.push(result.current.ngsi.broker.id);
+        }
+        expect(ids).toEqual([
+            "https://a.example/ngsi-ld/v1|https://context.example",
+            "https://a.example/ngsi-ld/v1|https://context.example|city",
+        ]);
+    });
+
+    it("stores the tenant, and reads brokers stored without one", () => {
+        localStorage.setItem(
+            KEY,
+            JSON.stringify({
+                brokers: [
+                    { id: "old", name: "Old", url: "https://a.example" },
+                    { id: "new", name: "New", url: "https://b.example", tenant: "city" },
+                    { id: "bad", name: "Bad", url: "https://c.example", tenant: 7 },
+                ],
+                selectedId: "new",
+            }),
+        );
+        const { result } = renderHook(useAll, { wrapper: wrapper({ storageKey: KEY }) });
+        expect(result.current.brokers.brokers).toEqual([
+            { id: "old", name: "Old", url: "https://a.example" },
+            { id: "new", name: "New", url: "https://b.example", tenant: "city" },
+        ]);
+        expect(result.current.brokers.selected.tenant).toBe("city");
+
+        act(() => {
+            result.current.brokers.commands.save({ name: "Other", url: "https://d.example", tenant: "t2" });
+        });
+        const stored = JSON.parse(localStorage.getItem(KEY) ?? "{}");
+        expect(stored.brokers.find((b: { name: string }) => b.name === "Other").tenant).toBe("t2");
+    });
+
     it("keeps the brokers in localStorage when a storage key is given", () => {
         const first = renderHook(useAll, { wrapper: wrapper({ storageKey: KEY }) });
         act(() => {

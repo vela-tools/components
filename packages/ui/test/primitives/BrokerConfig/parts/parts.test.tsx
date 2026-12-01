@@ -27,6 +27,17 @@ describe("BrokerConfig parts", () => {
         expect(screen.getByText("https://b.example/ngsi-ld/v1")).toBeTruthy();
     });
 
+    it("List shows a broker's tenant next to its URL", () => {
+        renderPart(
+            layout,
+            BrokerConfigProvider,
+            fakeBrokerConfigContext({
+                brokers: [{ id: "a", name: "Den Haag", url: "https://a.example/ngsi-ld/v1", tenant: "city" }],
+            }),
+        );
+        expect(screen.getByText("https://a.example/ngsi-ld/v1 · tenant city")).toBeTruthy();
+    });
+
     it("List selects a broker", () => {
         const value = fakeBrokerConfigContext();
         renderPart(layout, BrokerConfigProvider, value);

@@ -5,6 +5,7 @@ import { createPrimitiveContext } from "../createPrimitiveContext";
 export type ConnectionStatusContextValue = {
     name: string;
     url?: string;
+    tenant?: string;
     status: ConnectionStatus;
     error?: string;
     details?: ReactNode;

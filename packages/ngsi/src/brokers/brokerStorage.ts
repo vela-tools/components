@@ -4,10 +4,11 @@ const isString = (value: unknown): value is string => typeof value === "string";
 
 function parseBroker(value: unknown): NgsiBroker | null {
     if (!value || typeof value !== "object") return null;
-    const { id, name, url, contextUrl } = value as Record<string, unknown>;
+    const { id, name, url, contextUrl, tenant } = value as Record<string, unknown>;
     if (!isString(id) || !isString(name) || !isString(url) || !id || !name || !url) return null;
     if (contextUrl !== undefined && !isString(contextUrl)) return null;
-    return { id, name, url, ...(contextUrl ? { contextUrl } : {}) };
+    if (tenant !== undefined && !isString(tenant)) return null;
+    return { id, name, url, ...(contextUrl ? { contextUrl } : {}), ...(tenant ? { tenant } : {}) };
 }
 
 export function loadBrokerState(key: string): NgsiBrokerState | null {

@@ -5,11 +5,11 @@ import classes from "./ConnectionStatus.module.css";
 import type { PartProps } from "./types";
 
 export function Url({ className, style }: PartProps) {
-    const { url } = useConnectionStatusContext("Url");
+    const { url, tenant } = useConnectionStatusContext("Url");
     if (!url) return null;
     return (
         <Text component="span" className={clsx(classes.Url, className)} style={style} truncate="end">
-            {url}
+            {tenant ? `${url} · tenant ${tenant}` : url}
         </Text>
     );
 }

@@ -42,6 +42,11 @@ describe("ConnectionStatus parts", () => {
         expect(screen.getByRole("status").textContent).toBe("Server · unreachable");
     });
 
+    it("Url shows the tenant next to the URL", () => {
+        renderPart(<Url />, ConnectionStatusProvider, fakeConnectionStatusContext({ tenant: "city" }));
+        expect(screen.getByText("https://broker.example/ngsi-ld/v1 · tenant city")).toBeTruthy();
+    });
+
     it("Url renders nothing without a URL", () => {
         renderPart(<Url />, ConnectionStatusProvider, fakeConnectionStatusContext({ url: undefined }));
         expect(screen.queryByText(/https/)).toBeNull();
