@@ -75,6 +75,96 @@ describe("QueryBuilder.Conditions", () => {
         expect((screen.getByRole("textbox", { name: "Value" }) as HTMLInputElement).disabled).toBe(true);
     });
 
+    const kindTypes = [
+        {
+            key: "Device",
+            label: "Device",
+            properties: ["level", "installedIn", "location"],
+            attributeKinds: { installedIn: ["Relationship"], location: ["GeoProperty"] },
+        },
+    ];
+    const operatorOptions = () => {
+        fireEvent.click(screen.getByLabelText("Operator", { selector: "input" }));
+        return screen.getAllByRole("option").map((o) => o.textContent);
+    };
+
+    it("offers only the operators that fit the attribute's kind", () => {
+        renderPart(
+            <Conditions />,
+            QueryBuilderProvider,
+            fakeQueryBuilderContext({
+                types: kindTypes,
+                draft: queryDraft({
+                    typeKeys: ["Device"],
+                    conditions: [newQueryCondition({ property: "installedIn", operator: "==" })],
+                }),
+            }),
+        );
+        expect(operatorOptions()).toEqual(["==", "!=", "~=", "exists"]);
+    });
+
+    it("offers every operator for an attribute without a known kind", () => {
+        renderPart(
+            <Conditions />,
+            QueryBuilderProvider,
+            fakeQueryBuilderContext({
+                types: kindTypes,
+                draft: queryDraft({ typeKeys: ["Device"], conditions: [newQueryCondition({ property: "level" })] }),
+            }),
+        );
+        expect(operatorOptions()).toHaveLength(8);
+    });
+
+    it("shows the kind next to the attribute", () => {
+        renderPart(
+            <Conditions />,
+            QueryBuilderProvider,
+            fakeQueryBuilderContext({
+                types: kindTypes,
+                draft: queryDraft({ typeKeys: ["Device"], conditions: [newQueryCondition()] }),
+            }),
+        );
+        fireEvent.click(screen.getByLabelText("Property", { selector: "input" }));
+        expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
+            "level",
+            "installedInRelationship",
+            "locationGeoProperty",
+        ]);
+    });
+
+    it("switches to a fitting operator when the attribute changes", () => {
+        const context = fakeQueryBuilderContext({
+            types: kindTypes,
+            draft: queryDraft({
+                typeKeys: ["Device"],
+                conditions: [newQueryCondition({ property: "level", operator: ">", value: "3" })],
+            }),
+        });
+        renderPart(<Conditions />, QueryBuilderProvider, context);
+        fireEvent.click(screen.getByLabelText("Property", { selector: "input" }));
+        fireEvent.click(screen.getByRole("option", { name: /^location/ }));
+        const next = vi.mocked(context.setDraft).mock.calls[0][0];
+        expect(next.conditions[0]).toMatchObject({ property: "location", operator: "exists", value: "" });
+    });
+
+    it("keeps an operator that doesn't fit and marks it", () => {
+        renderPart(
+            <Conditions />,
+            QueryBuilderProvider,
+            fakeQueryBuilderContext({
+                types: kindTypes,
+                draft: queryDraft({
+                    typeKeys: ["Device"],
+                    conditions: [newQueryCondition({ property: "installedIn", operator: ">", value: "x" })],
+                }),
+            }),
+        );
+        const operator = screen.getByLabelText("Operator", { selector: "input" }) as HTMLInputElement;
+        expect(operator.value).toBe(">");
+        expect(operator.getAttribute("aria-invalid")).toBe("true");
+        expect(operator.title).toBe("> doesn't fit Relationship");
+    });
+
     it("switches to text mode seeded from the preview", () => {
         const context = fakeQueryBuilderContext();
         renderPart(<Conditions />, QueryBuilderProvider, context);
