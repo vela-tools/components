@@ -81,6 +81,7 @@ export { useEntities } from "./hooks/useEntities";
 export { useActiveQuery } from "./hooks/useActiveQuery";
 export { useEntityTypes } from "./hooks/useEntityTypes";
 export { useTypeDetails } from "./hooks/useTypeDetails";
+export { useBrokerContexts } from "./hooks/useBrokerContexts";
 export type { TypeDetailsResult } from "./hooks/useTypeDetails";
 export { useSubscriptions } from "./hooks/useSubscriptions";
 export { useNotifications } from "./hooks/useNotifications";

@@ -13,7 +13,7 @@ export type NgsiLdClientConfig = {
 };
 
 export type InvalidItem = {
-    kind: "entity" | "type" | "subscription" | "notification" | "savedQuery";
+    kind: "entity" | "type" | "subscription" | "notification" | "savedQuery" | "context";
     value: unknown;
     reason: string;
 };

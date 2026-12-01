@@ -25,6 +25,7 @@ export type BrokerConfigContextValue = {
     select: (id: string) => void;
     fields: readonly BrokerConfigField[];
     valuesOf: (id: string | null) => BrokerConfigValues;
+    suggestionsOf?: (fieldKey: string, id: string | null) => readonly string[] | undefined;
     validate?: (values: BrokerConfigValues, id: string | null) => BrokerConfigErrors;
     save: (values: BrokerConfigValues, id: string | null) => void;
     remove?: (id: string) => void;

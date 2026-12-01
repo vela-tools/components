@@ -57,6 +57,10 @@ export interface SavedQueryStore {
     remove(id: string, opts?: AdapterOptions): Promise<void>;
 }
 
+export interface BrokerInfoSource {
+    listContexts(opts?: AdapterOptions): Promise<string[]>;
+}
+
 export type NgsiAdapters = {
     entities: EntitySource;
     subscriptions?: SubscriptionStore;
@@ -64,4 +68,5 @@ export type NgsiAdapters = {
     temporal?: TemporalSource;
     live?: LiveSource;
     savedQueries?: SavedQueryStore;
+    brokerInfo?: BrokerInfoSource;
 };

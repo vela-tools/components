@@ -4,8 +4,9 @@ import sensors from "./fixtures/entities-virtual-camera-sensor.json";
 import { createNgsiLdAdapter } from "../src/index";
 
 describe("createNgsiLdAdapter", () => {
-    it("provides entities, subscriptions and notifications by default", () => {
+    it("provides entities, subscriptions, notifications and broker info by default", () => {
         expect(Object.keys(createNgsiLdAdapter({ url: BASE })).sort()).toEqual([
+            "brokerInfo",
             "entities",
             "notifications",
             "subscriptions",
@@ -13,12 +14,16 @@ describe("createNgsiLdAdapter", () => {
     });
 
     it("leaves out the features that are turned off", () => {
-        const a = createNgsiLdAdapter({ url: BASE, features: { subscriptions: false, notifications: false } });
+        const a = createNgsiLdAdapter({
+            url: BASE,
+            features: { subscriptions: false, notifications: false, brokerInfo: false },
+        });
         expect(Object.keys(a)).toEqual(["entities"]);
     });
 
     it("adds saved queries only when turned on", () => {
         expect(Object.keys(createNgsiLdAdapter({ url: BASE, features: { savedQueries: true } })).sort()).toEqual([
+            "brokerInfo",
             "entities",
             "notifications",
             "savedQueries",
@@ -29,7 +34,7 @@ describe("createNgsiLdAdapter", () => {
     it("adds temporal and live only when turned on", () => {
         expect(
             Object.keys(createNgsiLdAdapter({ url: BASE, features: { temporal: true, live: true } })).sort(),
-        ).toEqual(["entities", "live", "notifications", "subscriptions", "temporal"]);
+        ).toEqual(["brokerInfo", "entities", "live", "notifications", "subscriptions", "temporal"]);
     });
 
     it("works end to end with the shared config", async () => {

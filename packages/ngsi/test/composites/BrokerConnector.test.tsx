@@ -3,10 +3,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { NgsiBrokersProvider } from "../../src/brokers/NgsiBrokersProvider";
-import { createMockNgsiAdapter } from "../../src/testing/createMockNgsiAdapter";
+import { createMockNgsiAdapter, defaultMockFixtures } from "../../src/testing/createMockNgsiAdapter";
 import { BrokerConnector } from "../../src/composites/BrokerConnector";
 
-const createAdapters = () => createMockNgsiAdapter();
+const STORED = "https://a.example/ngsi-ld/v1/jsonldContexts/urn%3Aabc";
+const createAdapters = () => createMockNgsiAdapter({ ...defaultMockFixtures(), contexts: [STORED] });
 
 beforeEach(() => {
     localStorage.clear();
@@ -91,6 +92,25 @@ describe("BrokerConnector", () => {
 
         fireEvent.click(dialog.getByLabelText("Edit City"));
         expect((dialog.getByLabelText("Tenant") as HTMLInputElement).value).toBe("city");
+    });
+
+    it("offers the selected broker's stored contexts, and none for a new broker", async () => {
+        renderConnector();
+        const dialog = await openDetails();
+        fireEvent.click(dialog.getByLabelText("Edit Den Haag"));
+        const context = () => dialog.getByLabelText("Context URL", { selector: "input" });
+        await waitFor(() => expect(context().getAttribute("role")).toBe("combobox"));
+        fireEvent.click(context());
+        expect((await screen.findAllByRole("option", { hidden: true })).map((o) => o.textContent)).toEqual([
+            "https://uri.etsi.org/ngsi-ld/v1/ngsi-ld-core-context-v1.9.jsonld",
+            STORED,
+        ]);
+        fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+
+        fireEvent.click(dialog.getByRole("button", { name: "New broker" }));
+        expect(context().getAttribute("role")).toBeNull();
+        fireEvent.click(context());
+        expect(screen.queryAllByRole("option", { hidden: true })).toHaveLength(0);
     });
 
     it("can leave out the tenant field", async () => {
