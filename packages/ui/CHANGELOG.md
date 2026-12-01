@@ -1,5 +1,34 @@
 # Changelog
 
+## [@vela-tools/ui@1.1.0](https://github.com/vela-tools/components/compare/@vela-tools/ui@1.0.0...@vela-tools/ui@1.1.0) - 2026-12-01
+
+### Changes
+
+#### 🚀 Features
+
+- suggest the broker's stored contexts in the broker form
+- add a tenant per broker
+- offer only the query operators that fit each attribute kind
+- add system attributes toggle, lang in details and raw JSON formats
+- show sub-attributes and attribute instances in the entity details
+- show every NGSI-LD attribute type in the entity grids
+- select subscription entities by ids or id pattern
+- add entity id, attribute and exists parts to the query builder
+
+#### 🐛 Bug Fixes
+
+- stop exporting the internal EntityTablePaging type
+- pagination
+
+<details>
+<summary>Internal changes (1)</summary>
+
+#### 🧹 Chores
+
+- bump `@vela-tools`/ui to 1.1.0
+
+</details>
+
 ## [@vela-tools/ui@1.0.0](https://github.com/vela-tools/components/releases/tag/@vela-tools/ui@1.0.0) - 2026-11-23
 
 Initial release.
