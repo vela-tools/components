@@ -18,6 +18,7 @@ const layout = (
 );
 
 const input = (label: string) => screen.getByLabelText(label) as HTMLInputElement;
+const contextInput = () => screen.getByLabelText("Context URL", { selector: "input" }) as HTMLInputElement;
 
 describe("BrokerConfig parts", () => {
     it("List shows every broker with the selected one checked", () => {
@@ -83,6 +84,50 @@ describe("BrokerConfig parts", () => {
             null,
         );
         expect(screen.getByLabelText("Den Haag")).toBeTruthy();
+    });
+
+    it("Form offers suggestions for a field that has them and still takes free text", () => {
+        const suggestionsOf = vi.fn((key: string, id: string | null) =>
+            key === "contextUrl" && id === "a" ? ["https://core.example", "https://stored.example"] : undefined,
+        );
+        const value = fakeBrokerConfigContext({ suggestionsOf });
+        renderPart(layout, BrokerConfigProvider, value);
+        fireEvent.click(screen.getByLabelText("Edit Den Haag"));
+        fireEvent.click(contextInput());
+        expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
+            "https://core.example",
+            "https://stored.example",
+        ]);
+        fireEvent.click(screen.getByRole("option", { name: "https://stored.example" }));
+        expect(contextInput().value).toBe("https://stored.example");
+        fireEvent.change(contextInput(), { target: { value: "https://typed.example" } });
+        fireEvent.click(screen.getByRole("button", { name: "Save" }));
+        expect(value.save).toHaveBeenCalledWith(
+            { name: "Den Haag", url: "https://a.example/ngsi-ld/v1", contextUrl: "https://typed.example" },
+            "a",
+        );
+        expect(suggestionsOf).toHaveBeenCalledWith("contextUrl", "a");
+    });
+
+    it("Form shows every suggestion while the value is one of them, and narrows by typed text", () => {
+        const value = fakeBrokerConfigContext({
+            valuesOf: () => ({ name: "Den Haag", url: "https://a.example", contextUrl: "https://core.example" }),
+            suggestionsOf: (key) =>
+                key === "contextUrl" ? ["https://core.example", "https://stored.example"] : undefined,
+        });
+        renderPart(layout, BrokerConfigProvider, value);
+        fireEvent.click(screen.getByLabelText("Edit Den Haag"));
+        fireEvent.click(contextInput());
+        expect(screen.getAllByRole("option")).toHaveLength(2);
+        fireEvent.change(contextInput(), { target: { value: "stored" } });
+        expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["https://stored.example"]);
+    });
+
+    it("Form shows a plain input where there are no suggestions", () => {
+        renderPart(layout, BrokerConfigProvider, fakeBrokerConfigContext({ suggestionsOf: () => undefined }));
+        fireEvent.click(screen.getByRole("button", { name: "New broker" }));
+        fireEvent.click(contextInput());
+        expect(screen.queryAllByRole("option")).toHaveLength(0);
     });
 
     it("Form edits an existing broker", () => {

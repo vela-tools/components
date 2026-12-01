@@ -130,6 +130,7 @@ describe("capabilities", () => {
     it("includes every optional adapter by default and omits the disabled ones", () => {
         const all = createMockNgsiAdapter();
         expect(Object.keys(all).sort()).toEqual([
+            "brokerInfo",
             "entities",
             "live",
             "notifications",
@@ -137,8 +138,11 @@ describe("capabilities", () => {
             "subscriptions",
             "temporal",
         ]);
-        const some = createMockNgsiAdapter(undefined, { capabilities: { subscriptions: false, live: false } });
+        const some = createMockNgsiAdapter(undefined, {
+            capabilities: { subscriptions: false, live: false, brokerInfo: false },
+        });
         expect(some.subscriptions).toBeUndefined();
+        expect(some.brokerInfo).toBeUndefined();
         expect(some.live).toBeUndefined();
         expect(some.notifications).toBeDefined();
     });

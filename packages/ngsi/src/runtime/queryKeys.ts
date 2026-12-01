@@ -34,4 +34,5 @@ export const ngsiKeys = {
     notificationLists: (brokerId: string) => ["ngsi", brokerId, "notifications"] as const,
     notifications: (brokerId: string, query: NotificationQuery) => ["ngsi", brokerId, "notifications", query] as const,
     savedQueries: (brokerId: string) => ["ngsi", brokerId, "savedQueries"] as const,
+    contexts: (brokerId: string) => ["ngsi", brokerId, "contexts"] as const,
 };

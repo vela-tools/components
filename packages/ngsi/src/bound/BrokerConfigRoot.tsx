@@ -6,6 +6,7 @@ import {
     type BrokerConfigValues,
 } from "@vela-tools/ui";
 import { NGSI_LD_CORE_CONTEXT } from "../brokers/brokers";
+import { useBrokerContexts } from "../hooks/useBrokerContexts";
 import { useNgsiBrokers } from "../brokers/brokersContext";
 import { removeBrokerDisabled, saveBrokerDisabled, type SaveBrokerRejection } from "../brokers/predicates";
 
@@ -52,6 +53,7 @@ export function BrokerConfigRoot({
 }: BrokerConfigRootProps) {
     const { brokers, selected, storageFailed, commands } = useNgsiBrokers();
     const [actionError, setActionError] = useState<string | null>(null);
+    const contexts = useBrokerContexts();
 
     const value = useMemo<BrokerConfigContextValue>(() => {
         const report = (result: { ok: true } | { ok: false; reason: string }) =>
@@ -65,6 +67,10 @@ export function BrokerConfigRoot({
                 ...(contextField ? [CONTEXT_FIELD] : []),
                 ...(tenantField ? [TENANT_FIELD] : []),
             ],
+            suggestionsOf: (key, id) =>
+                key === "contextUrl" && id === selected.id && contexts.length > 0
+                    ? [...new Set([NGSI_LD_CORE_CONTEXT, ...contexts])]
+                    : undefined,
             valuesOf: (id) => {
                 const broker = id === null ? undefined : brokers.find((b) => b.id === id);
                 return broker
@@ -86,7 +92,17 @@ export function BrokerConfigRoot({
             canRemove: (id) => removeBrokerDisabled(brokers, id) === null,
             error: actionError ?? (storageFailed ? "Brokers could not be saved in this browser." : null),
         };
-    }, [brokers, selected.id, storageFailed, actionError, commands, contextField, tenantField, defaultContextUrl]);
+    }, [
+        brokers,
+        selected.id,
+        storageFailed,
+        actionError,
+        commands,
+        contextField,
+        tenantField,
+        defaultContextUrl,
+        contexts,
+    ]);
 
     return <BrokerConfigProvider value={value}>{children}</BrokerConfigProvider>;
 }

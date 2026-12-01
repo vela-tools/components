@@ -27,6 +27,7 @@ export type MockFixtures = {
     notifications?: Notification[];
     savedQueries?: SavedQuery[];
     temporal?: Record<string, NgsiLdEntity>;
+    contexts?: string[];
 };
 
 export type MockMethod =
@@ -45,7 +46,8 @@ export type MockMethod =
     | "savedQueries.list"
     | "savedQueries.save"
     | "savedQueries.update"
-    | "savedQueries.remove";
+    | "savedQueries.remove"
+    | "brokerInfo.listContexts";
 
 export type MockAdapterOptions = {
     latencyMs?: number | [number, number];
@@ -360,6 +362,13 @@ export function createMockNgsiAdapter(
                 call("savedQueries.remove", [id], opts, () => {
                     savedQueries.splice(find("savedQueries.remove", id), 1);
                 }),
+        };
+    }
+
+    if (capabilities.brokerInfo !== false) {
+        const contexts = [...(fixtures.contexts ?? [])];
+        adapters.brokerInfo = {
+            listContexts: (opts) => call("brokerInfo.listContexts", [], opts, () => contexts),
         };
     }
 
