@@ -15,7 +15,7 @@ export function List({ className, style }: PartProps) {
                         <Radio
                             value={broker.id}
                             label={broker.name}
-                            description={broker.url}
+                            description={broker.tenant ? `${broker.url} · tenant ${broker.tenant}` : broker.url}
                             styles={{ body: { minWidth: 0 } }}
                         />
                         <Group gap={4} wrap="nowrap">

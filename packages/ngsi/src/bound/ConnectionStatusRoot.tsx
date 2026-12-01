@@ -14,8 +14,8 @@ export function ConnectionStatusRoot({ details, children }: ConnectionStatusRoot
     const { status, error } = connectionStatusOf(useEntityTypes());
 
     const value = useMemo<ConnectionStatusContextValue>(
-        () => ({ name: broker.name, url: broker.url, status, error, details }),
-        [broker.name, broker.url, status, error, details],
+        () => ({ name: broker.name, url: broker.url, tenant: broker.tenant, status, error, details }),
+        [broker.name, broker.url, broker.tenant, status, error, details],
     );
 
     return <ConnectionStatusProvider value={value}>{children}</ConnectionStatusProvider>;

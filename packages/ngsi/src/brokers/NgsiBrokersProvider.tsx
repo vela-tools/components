@@ -75,7 +75,12 @@ export function NgsiBrokersProvider({
     const selected = state.brokers.find((b) => b.id === state.selectedId) ?? state.brokers[0];
     const adapters = useMemo(() => createAdapters(selected), [createAdapters, selected]);
     const broker = useMemo(
-        () => ({ id: brokerSourceId(selected), name: selected.name, url: selected.url }),
+        () => ({
+            id: brokerSourceId(selected),
+            name: selected.name,
+            url: selected.url,
+            ...(selected.tenant ? { tenant: selected.tenant } : {}),
+        }),
         [selected],
     );
 

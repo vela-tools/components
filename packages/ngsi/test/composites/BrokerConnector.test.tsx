@@ -14,7 +14,7 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-function renderConnector(contextField?: boolean) {
+function renderConnector(contextField?: boolean, tenantField?: boolean) {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     return render(
         <MantineProvider>
@@ -23,7 +23,7 @@ function renderConnector(contextField?: boolean) {
                     defaultBrokers={[{ name: "Den Haag", url: "https://a.example/ngsi-ld/v1" }]}
                     createAdapters={createAdapters}
                 >
-                    <BrokerConnector contextField={contextField} />
+                    <BrokerConnector contextField={contextField} tenantField={tenantField} />
                 </NgsiBrokersProvider>
             </QueryClientProvider>
         </MantineProvider>,
@@ -71,6 +71,34 @@ describe("BrokerConnector", () => {
         fireEvent.change(dialog.getByLabelText("Broker URL"), { target: { value: "https://b.example" } });
         expect(dialog.getByText("A broker with this name already exists.")).toBeTruthy();
         expect((dialog.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
+    });
+
+    it("adds a broker with a tenant and shows the tenant once it is selected", async () => {
+        renderConnector();
+        const dialog = await openDetails();
+        fireEvent.click(dialog.getByRole("button", { name: "New broker" }));
+        expect((dialog.getByLabelText("Tenant") as HTMLInputElement).value).toBe("");
+        fireEvent.change(dialog.getByLabelText("Broker name"), { target: { value: "City" } });
+        fireEvent.change(dialog.getByLabelText("Broker URL"), { target: { value: "https://a.example/ngsi-ld/v1" } });
+        fireEvent.change(dialog.getByLabelText("Tenant"), { target: { value: " city " } });
+        fireEvent.click(dialog.getByRole("button", { name: "Save" }));
+
+        expect(await dialog.findByText("https://a.example/ngsi-ld/v1 · tenant city")).toBeTruthy();
+        fireEvent.click(dialog.getByLabelText("City"));
+        await waitFor(() =>
+            expect(within(card()).getByText("https://a.example/ngsi-ld/v1 · tenant city")).toBeTruthy(),
+        );
+
+        fireEvent.click(dialog.getByLabelText("Edit City"));
+        expect((dialog.getByLabelText("Tenant") as HTMLInputElement).value).toBe("city");
+    });
+
+    it("can leave out the tenant field", async () => {
+        renderConnector(undefined, false);
+        const dialog = await openDetails();
+        fireEvent.click(dialog.getByRole("button", { name: "New broker" }));
+        expect(dialog.queryByLabelText("Tenant")).toBeNull();
+        expect(dialog.getByLabelText("Context URL")).toBeTruthy();
     });
 
     it("can leave out the context URL field", async () => {

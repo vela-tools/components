@@ -5,6 +5,7 @@ export type BrokerConfigItem = {
     id: string;
     name: string;
     url: string;
+    tenant?: string;
 };
 
 export type BrokerConfigField = {

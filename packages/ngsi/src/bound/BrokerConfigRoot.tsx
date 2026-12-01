@@ -11,6 +11,7 @@ import { removeBrokerDisabled, saveBrokerDisabled, type SaveBrokerRejection } fr
 
 export type BrokerConfigRootProps = {
     contextField?: boolean;
+    tenantField?: boolean;
     defaultContextUrl?: string;
     children: ReactNode;
 };
@@ -20,7 +21,9 @@ const NAME_URL_FIELDS: BrokerConfigField[] = [
     { key: "url", label: "Broker URL", placeholder: "https://…/ngsi-ld/v1", required: true },
 ];
 
-const ALL_FIELDS: BrokerConfigField[] = [...NAME_URL_FIELDS, { key: "contextUrl", label: "Context URL" }];
+const CONTEXT_FIELD: BrokerConfigField = { key: "contextUrl", label: "Context URL" };
+
+const TENANT_FIELD: BrokerConfigField = { key: "tenant", label: "Tenant", placeholder: "Default tenant" };
 
 const ACTION_MESSAGES: Record<string, string> = {
     "broker-not-found": "This broker no longer exists.",
@@ -38,10 +41,12 @@ const inputOf = (values: BrokerConfigValues) => ({
     name: values.name ?? "",
     url: values.url ?? "",
     contextUrl: values.contextUrl || undefined,
+    tenant: values.tenant || undefined,
 });
 
 export function BrokerConfigRoot({
     contextField = true,
+    tenantField = true,
     defaultContextUrl = NGSI_LD_CORE_CONTEXT,
     children,
 }: BrokerConfigRootProps) {
@@ -55,12 +60,21 @@ export function BrokerConfigRoot({
             brokers,
             selectedId: selected.id,
             select: (id) => report(commands.select(id)),
-            fields: contextField ? ALL_FIELDS : NAME_URL_FIELDS,
+            fields: [
+                ...NAME_URL_FIELDS,
+                ...(contextField ? [CONTEXT_FIELD] : []),
+                ...(tenantField ? [TENANT_FIELD] : []),
+            ],
             valuesOf: (id) => {
                 const broker = id === null ? undefined : brokers.find((b) => b.id === id);
                 return broker
-                    ? { name: broker.name, url: broker.url, contextUrl: broker.contextUrl ?? "" }
-                    : { name: "", url: "", contextUrl: defaultContextUrl };
+                    ? {
+                          name: broker.name,
+                          url: broker.url,
+                          contextUrl: broker.contextUrl ?? "",
+                          tenant: broker.tenant ?? "",
+                      }
+                    : { name: "", url: "", contextUrl: defaultContextUrl, tenant: "" };
             },
             validate: (values, id) => {
                 const reason = saveBrokerDisabled(brokers, inputOf(values), id ?? undefined);
@@ -72,7 +86,7 @@ export function BrokerConfigRoot({
             canRemove: (id) => removeBrokerDisabled(brokers, id) === null,
             error: actionError ?? (storageFailed ? "Brokers could not be saved in this browser." : null),
         };
-    }, [brokers, selected.id, storageFailed, actionError, commands, contextField, defaultContextUrl]);
+    }, [brokers, selected.id, storageFailed, actionError, commands, contextField, tenantField, defaultContextUrl]);
 
     return <BrokerConfigProvider value={value}>{children}</BrokerConfigProvider>;
 }
