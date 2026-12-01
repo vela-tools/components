@@ -79,6 +79,7 @@ export function NgsiBrokersProvider({
             id: brokerSourceId(selected),
             name: selected.name,
             url: selected.url,
+            ...(selected.contextUrl ? { contextUrl: selected.contextUrl } : {}),
             ...(selected.tenant ? { tenant: selected.tenant } : {}),
         }),
         [selected],

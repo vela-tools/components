@@ -4,6 +4,7 @@ import type {
     EntityTypeRef,
     NgsiLdEntity,
     Notification,
+    SourceIdentity,
     SavedQuery,
     Subscription,
     SubscriptionDraft,
@@ -59,6 +60,7 @@ export interface SavedQueryStore {
 
 export interface BrokerInfoSource {
     listContexts(opts?: AdapterOptions): Promise<string[]>;
+    sourceIdentity(opts?: AdapterOptions): Promise<SourceIdentity | null>;
 }
 
 export type NgsiAdapters = {

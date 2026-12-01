@@ -1,9 +1,32 @@
-import type { BrokerInfoSource } from "@vela-tools/ngsi";
+import type { BrokerInfoSource, SourceIdentity } from "@vela-tools/ngsi";
 import { z } from "zod";
 import type { NgsiLdClientConfig } from "./config";
-import type { Http } from "./http";
+import { NgsiClientError, type Http } from "./http";
 import { NgsiValidationError } from "./entities";
 import { reasonOf } from "./schemas";
+
+const text = z.union([z.string(), z.looseObject({ value: z.string() }).transform((p) => p.value)]);
+
+const IDENTITY_TYPE = "ContextSourceIdentity";
+
+const identitySchema = z
+    .looseObject({
+        id: z.string().min(1),
+        type: z
+            .string()
+            .refine((t) => t === IDENTITY_TYPE || t.endsWith(`/${IDENTITY_TYPE}`) || t.endsWith(`#${IDENTITY_TYPE}`)),
+        contextSourceAlias: text.refine((alias) => alias.length > 0),
+        contextSourceUptime: text,
+        contextSourceTimeAt: text,
+        contextSourceExtras: z.unknown().optional(),
+    })
+    .transform((r): SourceIdentity => ({
+        id: r.id,
+        alias: r.contextSourceAlias,
+        uptime: r.contextSourceUptime,
+        timeAt: r.contextSourceTimeAt,
+        ...(r.contextSourceExtras !== undefined && { extras: r.contextSourceExtras }),
+    }));
 
 const contextListSchema = z.union([z.array(z.unknown()), z.unknown().transform((value) => [value])]);
 
@@ -46,6 +69,17 @@ export function createBrokerInfoSource(http: Http, config: NgsiLdClientConfig): 
                 else if (!contexts.includes(value as string)) contexts.push(value as string);
             }
             return contexts;
+        },
+
+        async sourceIdentity(opts) {
+            try {
+                const { body } = await http.request("GET", "/info/sourceIdentity", { signal: opts?.signal });
+                const r = identitySchema.safeParse(body);
+                return r.success ? r.data : null;
+            } catch (e) {
+                if (e instanceof NgsiClientError) return null;
+                throw e;
+            }
         },
     };
 }

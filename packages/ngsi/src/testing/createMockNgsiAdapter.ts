@@ -7,6 +7,7 @@ import type {
     NgsiLdEntity,
     Notification,
     SavedQuery,
+    SourceIdentity,
     Subscription,
 } from "../types";
 import {
@@ -28,6 +29,7 @@ export type MockFixtures = {
     savedQueries?: SavedQuery[];
     temporal?: Record<string, NgsiLdEntity>;
     contexts?: string[];
+    sourceIdentity?: SourceIdentity;
 };
 
 export type MockMethod =
@@ -47,7 +49,8 @@ export type MockMethod =
     | "savedQueries.save"
     | "savedQueries.update"
     | "savedQueries.remove"
-    | "brokerInfo.listContexts";
+    | "brokerInfo.listContexts"
+    | "brokerInfo.sourceIdentity";
 
 export type MockAdapterOptions = {
     latencyMs?: number | [number, number];
@@ -369,6 +372,8 @@ export function createMockNgsiAdapter(
         const contexts = [...(fixtures.contexts ?? [])];
         adapters.brokerInfo = {
             listContexts: (opts) => call("brokerInfo.listContexts", [], opts, () => contexts),
+            sourceIdentity: (opts) =>
+                call("brokerInfo.sourceIdentity", [], opts, () => fixtures.sourceIdentity ?? null),
         };
     }
 

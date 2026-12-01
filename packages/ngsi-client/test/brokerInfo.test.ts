@@ -6,8 +6,8 @@ import type { NgsiLdClientConfig } from "../src/config";
 
 const json = (body: unknown): Fixture => ({ status: 200, headers: { "content-type": "application/json" }, body });
 
-function source(fixture: Fixture, config: Partial<NgsiLdClientConfig> = {}) {
-    const fetch = mockFetch({ "GET /jsonldContexts": fixture });
+function source(fixture: Fixture, config: Partial<NgsiLdClientConfig> = {}, path = "/jsonldContexts") {
+    const fetch = mockFetch({ [`GET ${path}`]: fixture });
     const onInvalid = vi.fn();
     const cfg = { url: BASE, fetch, onInvalid, ...config };
     return { src: createBrokerInfoSource(createHttp(cfg), cfg), fetch, onInvalid };
@@ -72,5 +72,67 @@ describe("listContexts", () => {
         const { src, fetch } = source(json([]), { tenant: "city" });
         await src.listContexts();
         expect((fetch.mock.calls[0][1]!.headers as Record<string, string>)["NGSILD-Tenant"]).toBe("city");
+    });
+});
+
+describe("sourceIdentity", () => {
+    const identity = (body: unknown) => source(json(body), {}, "/info/sourceIdentity").src.sourceIdentity();
+    const VALID = {
+        id: "urn:ngsi-ld:ContextSource:local",
+        type: "ContextSourceIdentity",
+        contextSourceAlias: "local-scorpio",
+        contextSourceUptime: "P1DT2H",
+        contextSourceTimeAt: "2026-12-01T10:00:00Z",
+    };
+
+    it("reads the identity the spec describes", async () => {
+        expect(await identity(VALID)).toEqual({
+            id: "urn:ngsi-ld:ContextSource:local",
+            alias: "local-scorpio",
+            uptime: "P1DT2H",
+            timeAt: "2026-12-01T10:00:00Z",
+        });
+        expect(await identity({ ...VALID, contextSourceExtras: { version: "6.0.1" } })).toMatchObject({
+            extras: { version: "6.0.1" },
+        });
+    });
+
+    it("reads members sent as Properties and an expanded type", async () => {
+        expect(
+            await identity({
+                ...VALID,
+                type: "https://uri.etsi.org/ngsi-ld/ContextSourceIdentity",
+                contextSourceAlias: { type: "Property", value: "local-scorpio" },
+            }),
+        ).toMatchObject({ alias: "local-scorpio" });
+    });
+
+    it("gives null for Scorpio's text answer and anything else that isn't an identity", async () => {
+        expect(
+            await source(
+                { status: 200, headers: { "content-type": "text/plain" }, body: "http://localhost:9090/)$%^&" },
+                {},
+                "/info/sourceIdentity",
+            ).src.sourceIdentity(),
+        ).toBeNull();
+        expect(await identity({ ...VALID, type: "Entity" })).toBeNull();
+        expect(await identity({ ...VALID, contextSourceAlias: "" })).toBeNull();
+        expect(await identity({ ...VALID, contextSourceTimeAt: undefined })).toBeNull();
+    });
+
+    it("gives null when the broker doesn't have the endpoint or can't be reached", async () => {
+        const missing = source({ status: 405, headers: {}, body: "" }, {}, "/info/sourceIdentity");
+        expect(await missing.src.sourceIdentity()).toBeNull();
+        const fetch = vi.fn(() => Promise.reject(new TypeError("NetworkError")));
+        const cfg = { url: BASE, fetch };
+        expect(await createBrokerInfoSource(createHttp(cfg), cfg).sourceIdentity()).toBeNull();
+    });
+
+    it("passes an abort on", async () => {
+        const fetch = vi.fn(() => Promise.reject(new DOMException("The operation was aborted.", "AbortError")));
+        const cfg = { url: BASE, fetch };
+        await expect(createBrokerInfoSource(createHttp(cfg), cfg).sourceIdentity()).rejects.toMatchObject({
+            name: "AbortError",
+        });
     });
 });

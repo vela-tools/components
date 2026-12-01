@@ -82,6 +82,8 @@ export { useActiveQuery } from "./hooks/useActiveQuery";
 export { useEntityTypes } from "./hooks/useEntityTypes";
 export { useTypeDetails } from "./hooks/useTypeDetails";
 export { useBrokerContexts } from "./hooks/useBrokerContexts";
+export { useSourceIdentity } from "./hooks/useSourceIdentity";
+export type { SourceIdentityResult } from "./hooks/useSourceIdentity";
 export type { TypeDetailsResult } from "./hooks/useTypeDetails";
 export { useSubscriptions } from "./hooks/useSubscriptions";
 export { useNotifications } from "./hooks/useNotifications";
@@ -126,6 +128,7 @@ export {
     QueryBuilder,
     BrokerStatus,
     BrokerConnector,
+    BrokerOverview,
     EntityJson,
 } from "./composites";
 export type {
@@ -135,6 +138,7 @@ export type {
     QueryBuilderProps,
     BrokerStatusProps,
     BrokerConnectorProps,
+    BrokerOverviewProps,
     EntityJsonProps,
 } from "./composites";
 
